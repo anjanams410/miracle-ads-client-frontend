@@ -95,6 +95,14 @@ const en = {
   step3: "3. Photos",
   continueToPhotos: "Save and continue to photos",
   done: "Done",
+  sendCode: "Send SMS code",
+  codeSent: "We sent a 6-digit code to your phone by SMS.",
+  smsCode: "SMS code",
+  resend: "Send the code again",
+  forgotPassword: "Forgot password?",
+  newPassword: "New password",
+  acceptTerms: "By registering you accept our",
+  terms: "Terms of use",
 };
 
 const si: typeof en = {
@@ -190,6 +198,14 @@ const si: typeof en = {
   step3: "3. ඡායාරූප",
   continueToPhotos: "සුරකා ඡායාරූප වෙත යන්න",
   done: "අවසන්",
+  sendCode: "SMS කේතය යවන්න",
+  codeSent: "ඔබේ දුරකථනයට අංක 6ක කේතයක් SMS මගින් යැව්වා.",
+  smsCode: "SMS කේතය",
+  resend: "කේතය නැවත යවන්න",
+  forgotPassword: "මුරපදය අමතකද?",
+  newPassword: "නව මුරපදය",
+  acceptTerms: "ලියාපදිංචි වීමෙන් ඔබ අපගේ මෙයට එකඟ වේ:",
+  terms: "භාවිත කොන්දේසි",
 };
 
 export const dict = { en, si };

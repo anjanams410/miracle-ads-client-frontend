@@ -1,29 +1,56 @@
 "use client";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, type User } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useLang } from "./providers";
 
-export function AuthForm({ mode }: { mode: "login" | "register" }) {
+type Mode = "login" | "register" | "forgot";
+type Session = { access_token: string; user: User };
+
+export function AuthForm({ mode }: { mode: Mode }) {
   const { t } = useLang();
   const { setSession } = useAuth();
   const router = useRouter();
   const next = useSearchParams().get("next") || "/";
-  const [form, setForm] = useState({ name: "", phone: "", password: "" });
+  const [form, setForm] = useState({ name: "", phone: "", password: "", otp: "" });
+  const [codeSent, setCodeSent] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const id = setTimeout(() => setCooldown(cooldown - 1), 1000);
+    return () => clearTimeout(id);
+  }, [cooldown]);
+
+  const needsCode = mode !== "login";
+
+  async function sendCode() {
+    setBusy(true); setError("");
+    try {
+      await api("/auth/otp", { method: "POST", body: JSON.stringify({ phone: form.phone, purpose: mode === "forgot" ? "reset" : "register" }) });
+      setCodeSent(true);
+      setCooldown(60);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true);
-    setError("");
+    if (needsCode && !codeSent) return sendCode();
+    setBusy(true); setError("");
     try {
-      const body = mode === "login" ? { phone: form.phone, password: form.password } : form;
-      const res = await api<{ access_token: string; user: User }>(`/auth/${mode}`, {
-        method: "POST", body: JSON.stringify(body),
-      });
+      const [path, body] =
+        mode === "login" ? ["/auth/login", { phone: form.phone, password: form.password }]
+        : mode === "register" ? ["/auth/register", form]
+        : ["/auth/password-reset", { phone: form.phone, otp: form.otp, password: form.password }];
+      const res = await api<Session>(path, { method: "POST", body: JSON.stringify(body) });
       setSession(res.access_token, res.user);
       router.push(next.startsWith("/") ? next : "/");
     } catch (err) {
@@ -34,34 +61,66 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   }
 
   const input = "w-full rounded-md border border-line bg-surface px-3 py-2.5";
+  const title = mode === "login" ? t.login : mode === "register" ? t.register : t.forgotPassword;
+
   return (
     <form onSubmit={submit} className="mx-auto max-w-sm space-y-3 rounded-lg border border-line bg-surface p-5">
-      <h1 className="text-xl font-bold">{mode === "login" ? t.login : t.register}</h1>
-      {mode === "register" && (
+      <h1 className="text-xl font-bold">{title}</h1>
+
+      <label className="block text-sm">{t.phone}
+        <input className={input} required inputMode="tel" placeholder="07XXXXXXXX" value={form.phone} disabled={codeSent}
+               autoComplete="tel" onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+      </label>
+
+      {needsCode && codeSent && (
+        <>
+          <p className="rounded-md bg-muted p-2 text-sm">{t.codeSent}</p>
+          <label className="block text-sm">{t.smsCode}
+            <input className={`${input} text-center text-xl tracking-[0.4em]`} required inputMode="numeric"
+                   autoComplete="one-time-code" maxLength={6} value={form.otp} autoFocus
+                   onChange={(e) => setForm({ ...form, otp: e.target.value.replace(/\D/g, "").slice(0, 6) })} />
+          </label>
+          <button type="button" disabled={cooldown > 0 || busy} onClick={sendCode} className="text-xs text-brand disabled:text-faint">
+            {cooldown > 0 ? `${t.resend} (${cooldown})` : t.resend}
+          </button>
+        </>
+      )}
+
+      {mode === "register" && codeSent && (
         <label className="block text-sm">{t.name}
           <input className={input} required minLength={2} value={form.name}
                  onChange={(e) => setForm({ ...form, name: e.target.value })} />
         </label>
       )}
-      <label className="block text-sm">{t.phone}
-        <input className={input} required inputMode="tel" placeholder="07XXXXXXXX" value={form.phone}
-               onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-      </label>
-      <label className="block text-sm">{t.password}
-        <input className={input} required type="password" minLength={6} value={form.password}
-               onChange={(e) => setForm({ ...form, password: e.target.value })} />
-      </label>
+
+      {(mode === "login" || codeSent) && (
+        <label className="block text-sm">{mode === "forgot" ? t.newPassword : t.password}
+          <input className={input} required type="password" minLength={6} value={form.password}
+                 autoComplete={mode === "login" ? "current-password" : "new-password"}
+                 onChange={(e) => setForm({ ...form, password: e.target.value })} />
+        </label>
+      )}
+
+      {mode === "register" && codeSent && (
+        <p className="text-xs text-faint">{t.acceptTerms} <Link href="/terms" className="text-brand hover:underline">{t.terms}</Link></p>
+      )}
+
       {error && <p className="text-sm text-danger">{error}</p>}
       <button disabled={busy} className="w-full rounded-md bg-brand py-2.5 font-semibold text-white disabled:opacity-60">
-        {mode === "login" ? t.login : t.register}
+        {needsCode && !codeSent ? t.sendCode : title}
       </button>
-      <p className="text-center text-sm text-faint">
-        {mode === "login" ? t.noAccount : t.haveAccount}{" "}
-        <Link className="text-brand hover:underline"
-              href={`/${mode === "login" ? "register" : "login"}?next=${encodeURIComponent(next)}`}>
-          {mode === "login" ? t.register : t.login}
-        </Link>
-      </p>
+
+      <div className="space-y-1 text-center text-sm text-faint">
+        {mode === "login" && (
+          <p><Link className="text-brand hover:underline" href={`/forgot?next=${encodeURIComponent(next)}`}>{t.forgotPassword}</Link></p>
+        )}
+        <p>
+          {mode === "register" ? t.haveAccount : t.noAccount}{" "}
+          <Link className="text-brand hover:underline" href={`/${mode === "register" ? "login" : "register"}?next=${encodeURIComponent(next)}`}>
+            {mode === "register" ? t.login : t.register}
+          </Link>
+        </p>
+      </div>
     </form>
   );
 }
