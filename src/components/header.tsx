@@ -27,6 +27,7 @@ export function Header({ siteName }: { siteName: string }) {
           {ready && user && (
             <>
               <Link href="/my-ads" className="rounded px-2 py-1 hover:bg-white/10">{t.myAds}</Link>
+              <Link href="/account" className="hidden rounded px-2 py-1 hover:bg-white/10 sm:block">{t.account}</Link>
               <button
                 onClick={() => { logout(); router.push("/"); }}
                 className="hidden rounded px-2 py-1 hover:bg-white/10 sm:block"

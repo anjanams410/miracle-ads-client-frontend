@@ -112,6 +112,18 @@ export function PostForm({ categories, districts }: { categories: Category[]; di
     setAd(await api<Listing>(`/listings/${ad.id}/images/${id}`, { method: "DELETE", token }));
   }
 
+  async function moveImage(from: number, to: number) {
+    if (!ad || to < 0 || to >= ad.images.length) return;
+    const ids = ad.images.map((i) => i.id);
+    const [moved] = ids.splice(from, 1);
+    ids.splice(to, 0, moved);
+    try {
+      setAd(await api<Listing>(`/listings/${ad.id}/images/order`, { method: "PUT", token, body: JSON.stringify({ ids }) }));
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
   const input = "w-full rounded-md border border-line bg-surface px-3 py-2";
   const setAttr = (k: string, v: string) => setForm({ ...form, attributes: { ...form.attributes, [k]: v } });
 
@@ -147,12 +159,23 @@ export function PostForm({ categories, districts }: { categories: Category[]; di
           {office && !office.open_now ? `${t.postedPendingClosed} (${office[lang]}).` : t.postedPending}
         </p>
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-          {ad.images.map((img) => (
-            <div key={img.id} className="relative aspect-[4/3] overflow-hidden rounded-md bg-muted">
+          {ad.images.map((img, n) => (
+            <div key={img.id} className={`relative aspect-[4/3] overflow-hidden rounded-md bg-muted ${n === 0 ? "ring-2 ring-accent" : ""}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={img.thumb_url} alt="" className="h-full w-full object-cover" />
               <button onClick={() => removeImage(img.id)} aria-label={t.delete}
                       className="absolute right-1 top-1 rounded-full bg-black/60 px-2 text-white">×</button>
+              {n === 0 ? (
+                <span className="absolute left-1 top-1 rounded bg-accent px-1.5 text-[10px] font-bold text-ink">★ {t.cover}</span>
+              ) : (
+                <button onClick={() => moveImage(n, 0)} className="absolute left-1 top-1 rounded bg-black/60 px-1.5 text-[10px] text-white">★ {t.makeCover}</button>
+              )}
+              <div className="absolute bottom-1 left-1 right-1 flex justify-between">
+                <button onClick={() => moveImage(n, n - 1)} disabled={n === 0} aria-label="Move left"
+                        className="rounded bg-black/60 px-2 text-white disabled:opacity-0">◀</button>
+                <button onClick={() => moveImage(n, n + 1)} disabled={n === ad.images.length - 1} aria-label="Move right"
+                        className="rounded bg-black/60 px-2 text-white disabled:opacity-0">▶</button>
+              </div>
             </div>
           ))}
         </div>

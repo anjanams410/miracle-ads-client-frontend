@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ListingCard } from "@/components/listing-card";
 import { api, getCategories, getCounts, getDistricts, type Page } from "@/lib/api";
 import { pick } from "@/lib/i18n";
+import { landingUrl } from "@/lib/seo";
 import { getDict } from "@/lib/server";
 
 
@@ -30,7 +31,7 @@ export default async function Home() {
         <div className="grid gap-3 md:grid-cols-3">
           {categories.map((c) => (
             <div key={c.slug} className="rounded-lg border border-line bg-surface p-4">
-              <Link href={`/ads?category=${c.slug}`} className="flex items-center gap-2 text-lg font-semibold">
+              <Link href={landingUrl(c.slug)} className="flex items-center gap-2 text-lg font-semibold">
                 <span className="text-2xl">{ICONS[c.slug]}</span>
                 {pick(c.label, lang)}
                 <span className="ml-auto text-sm font-normal text-faint">
@@ -40,7 +41,7 @@ export default async function Home() {
               <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
                 {c.subcategories.map((s) => (
                   <li key={s.slug} className="truncate">
-                    <Link href={`/ads?category=${c.slug}&subcategory=${s.slug}`} className="text-brand hover:underline">
+                    <Link href={landingUrl(c.slug, s.slug)} className="text-brand hover:underline">
                       {pick(s.label, lang)}
                     </Link>
                     <span className="text-faint"> ({counts[c.slug]?.subcategories[s.slug] ?? 0})</span>

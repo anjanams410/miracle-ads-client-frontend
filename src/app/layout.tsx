@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Noto_Sans, Noto_Sans_Sinhala } from "next/font/google";
 import { Header } from "@/components/header";
 import { Providers } from "@/components/providers";
@@ -24,8 +25,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <Providers lang={lang}>
           <Header siteName={SITE} />
           <main className="mx-auto max-w-6xl px-4 py-5">{children}</main>
-          <footer className="mt-10 border-t border-line py-6 text-center text-xs text-faint">
-            © {new Date().getFullYear()} {SITE} · {t.siteTagline}
+          <footer className="mt-10 space-y-2 border-t border-line py-6 text-center text-xs text-faint">
+            <nav className="flex flex-wrap justify-center gap-x-4 gap-y-1">
+              <Link href="/terms" className="hover:underline">{t.terms}</Link>
+              <Link href="/privacy" className="hover:underline">{t.privacy}</Link>
+              <Link href="/prohibited" className="hover:underline">{t.prohibitedItems}</Link>
+              <Link href="/contact" className="hover:underline">{t.contactUs}</Link>
+            </nav>
+            <p>© {new Date().getFullYear()} {SITE} · {t.siteTagline}</p>
           </footer>
         </Providers>
       </body>

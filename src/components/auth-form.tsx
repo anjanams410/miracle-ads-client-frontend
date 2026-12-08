@@ -14,7 +14,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const { setSession } = useAuth();
   const router = useRouter();
   const next = useSearchParams().get("next") || "/";
-  const [form, setForm] = useState({ name: "", phone: "", password: "", otp: "" });
+  const [form, setForm] = useState({ name: "", phone: "", password: "", otp: "", accept_terms: false });
   const [codeSent, setCodeSent] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [error, setError] = useState("");
@@ -102,7 +102,12 @@ export function AuthForm({ mode }: { mode: Mode }) {
       )}
 
       {mode === "register" && codeSent && (
-        <p className="text-xs text-faint">{t.acceptTerms} <Link href="/terms" className="text-brand hover:underline">{t.terms}</Link></p>
+        <label className="flex items-start gap-2 text-xs">
+          <input type="checkbox" required checked={form.accept_terms} className="mt-0.5"
+                 onChange={(e) => setForm({ ...form, accept_terms: e.target.checked })} />
+          <span>{t.iAccept} <Link href="/terms" target="_blank" className="text-brand hover:underline">{t.terms}</Link>{" "}
+            {t.andThe} <Link href="/privacy" target="_blank" className="text-brand hover:underline">{t.privacy}</Link></span>
+        </label>
       )}
 
       {error && <p className="text-sm text-danger">{error}</p>}

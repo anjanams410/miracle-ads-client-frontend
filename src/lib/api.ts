@@ -50,6 +50,13 @@ export type Listing = Omit<ListingCard, "thumb_url"> & {
   seller: { id: number; name: string; member_since: string };
 };
 export type Page = { items: ListingCard[]; total: number; page: number; page_size: number };
+export type MyPayment = {
+  id: number; listing_id: number; listing_title: string; package_name: string; package_kind: string; package_days: number;
+  amount_lkr: number; method: string; reference: string | null; status: "pending" | "confirmed" | "rejected";
+  reject_reason: string | null; receipt_no: string | null; created_at: string; decided_at: string | null;
+  buyer_name: string; buyer_phone: string;
+};
+
 export type User = { id: number; name: string; phone: string; role: string; created_at: string };
 
 /** Base URL: server-side rendering can use the internal Docker address. */

@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Category, District } from "@/lib/api";
 import { pick } from "@/lib/i18n";
+import { cleanUrlFor } from "@/lib/seo";
 import { useLang } from "./providers";
 
 type Params = Record<string, string>;
@@ -34,7 +35,8 @@ export function SearchFilters({ categories, districts, params }: {
     e?.preventDefault();
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries(p)) if (v && k !== "page") qs.set(k, v);
-    router.push(`/ads?${qs.toString()}`);
+    const clean = cleanUrlFor(Object.fromEntries(qs));
+    router.push(clean || `/ads?${qs.toString()}`);
   }
 
   const input = "w-full rounded-md border border-line bg-surface px-2.5 py-2 text-sm text-ink";

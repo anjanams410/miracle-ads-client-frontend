@@ -18,6 +18,11 @@ export default function MyAds() {
   const { user, token, ready } = useAuth();
   const router = useRouter();
   const [ads, setAds] = useState<ListingCard[] | null>(null);
+  const [paid, setPaid] = useState(false);
+
+  useEffect(() => {
+    api<{ paid_promotions: boolean }>("/meta/features").then((f) => setPaid(f.paid_promotions)).catch(() => {});
+  }, []);
 
   const load = useCallback(() => {
     if (token) api<ListingCard[]>("/me/listings", { token }).then(setAds);
@@ -38,7 +43,10 @@ export default function MyAds() {
   if (!ads) return null;
   return (
     <div className="mx-auto max-w-3xl space-y-3">
-      <h1 className="text-xl font-bold">{t.myAds}</h1>
+      <div className="flex items-baseline justify-between">
+        <h1 className="text-xl font-bold">{t.myAds}</h1>
+        {paid && <Link href="/payments" className="text-sm text-brand hover:underline">{t.myPayments}</Link>}
+      </div>
       {ads.length === 0 && (
         <p className="rounded-lg border border-line bg-surface p-6 text-center text-faint">
           {t.noAdsYet} <Link href="/post" className="text-brand hover:underline">{t.postAd}</Link>
@@ -67,6 +75,9 @@ export default function MyAds() {
             )}
             <div className="mt-1 flex flex-wrap gap-3 text-xs">
               {ad.status !== "sold" && <Link href={`/post?edit=${ad.id}`} className="text-brand hover:underline">{t.edit}</Link>}
+              {paid && ad.status === "live" && (
+                <Link href={`/promote/${ad.id}`} className="font-semibold text-accent hover:underline">★ {t.promote}</Link>
+              )}
               {(ad.status === "live" || ad.status === "expired") &&
                 <button onClick={() => act(ad.id, "sold")} className="text-brand hover:underline">{t.markSold}</button>}
               {ad.status === "expired" &&

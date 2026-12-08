@@ -6,6 +6,7 @@ import { ContactBox, Gallery, ReportButton } from "@/components/ad-widgets";
 import { api, ApiError, getCategories, getDistricts, type Listing } from "@/lib/api";
 import { adUrl, districtName, formatPrice, idFromSlug, subName, timeAgo } from "@/lib/format";
 import { pick } from "@/lib/i18n";
+import { landingUrl } from "@/lib/seo";
 import { getDict } from "@/lib/server";
 
 type Params = Promise<{ slugId: string }>;
@@ -70,8 +71,8 @@ export default async function AdPage({ params }: { params: Params }) {
       )}
       <nav className="text-xs text-faint">
         <Link href="/" className="hover:underline">Home</Link> ›{" "}
-        <Link href={`/ads?category=${ad.category}`} className="hover:underline">{pick(cat.label, lang)}</Link> ›{" "}
-        <Link href={`/ads?category=${ad.category}&subcategory=${ad.subcategory}`} className="hover:underline">
+        <Link href={landingUrl(ad.category)} className="hover:underline">{pick(cat.label, lang)}</Link> ›{" "}
+        <Link href={landingUrl(ad.category, ad.subcategory)} className="hover:underline">
           {subName(categories, ad.category, ad.subcategory, lang)}
         </Link>
       </nav>
