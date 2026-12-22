@@ -1,0 +1,6 @@
+# Normalise line endings: Linux servers and Docker need LF (CRLF breaks shell scripts)
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.webp binary

@@ -1,36 +1,41 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Miracle Ads: public website
 
-## Getting Started
+The public classifieds website for Miracle Ads (Jobs · Vehicles · Property).
+Next.js 15 (server-rendered for SEO), Tailwind CSS, Sinhala/English.
 
-First, run the development server:
+It talks to the Miracle Ads API. Category fields and forms come from the API
+(`GET /meta/categories`), so the website and future mobile apps share one source.
+
+## Run locally
+
+You need the API running locally on port 8000 (separate repo).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local      # fill in values
+npm install
+npm run dev                     # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Checks (same as CI)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm run lint
+npx tsc --noEmit
+npm run build
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Configuration
 
-## Learn More
+All settings are in `.env.example`. `NEXT_PUBLIC_*` values are built into the
+browser bundle, so never put a secret in them.
 
-To learn more about Next.js, take a look at the following resources:
+## Docker
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+docker build -t miracle-ads-web \
+  --build-arg NEXT_PUBLIC_API_URL=<api url> \
+  --build-arg NEXT_PUBLIC_SITE_URL=<site url> .
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+In production the image runs next to the API with Docker Compose. Server-side
+rendering reaches the API through `API_INTERNAL_URL`.
