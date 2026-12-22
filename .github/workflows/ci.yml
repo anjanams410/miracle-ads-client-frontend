@@ -1,0 +1,59 @@
+# CI for the standalone public repo (miracle-ads-client-frontend).
+# This file lives at web/.github in the monorepo and becomes the repo root
+# .github after `git subtree split --prefix=web`. GitHub ignores it in the monorepo.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Lint + type-check + build
+    runs-on: ubuntu-latest
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+      NEXT_PUBLIC_API_URL: https://ads.miraclemanpower.com/api
+      NEXT_PUBLIC_SITE_URL: https://ads.miraclemanpower.com
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high
+
+  docker:
+    name: Docker image build
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+      - run: >-
+          docker build -t miracle-ads-web
+          --build-arg NEXT_PUBLIC_API_URL=https://ads.miraclemanpower.com/api
+          --build-arg NEXT_PUBLIC_SITE_URL=https://ads.miraclemanpower.com
+          .
+
+  secrets-scan:
+    name: No secrets committed
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
