@@ -150,7 +150,9 @@ const en = {
   bumpDesc: "Moves your ad back to the top of “newest”",
   // email sign-in + phone check
   email: "Email",
-  forgotNeedsPhone: "Password reset sends an SMS code to the mobile number on your account.",
+  sendResetLink: "Email me a reset link", resetLinkSent: "If this email has an account, we sent a reset link. It works for 30 minutes. Check spam too.",
+  passwordsDontMatch: "The two passwords are not the same", typeAgain: "Type the new password again",
+  setNewPassword: "Set a new password", resetLinkBad: "This link has expired or was already used.", askNewLink: "Ask for a new link",
   emailNeedsPhoneToPost: "To post ads you will also need to verify a mobile number (SMS code). You can do it later.",
   loginEmail: "Login email", saveEmail: "Save email", notAdded: "Not added",
   verifyPhone: "Verify your mobile number", verified: "Verified", verify: "Verify",
@@ -306,7 +308,9 @@ const si: typeof en = {
   bumpDesc: "ඔබේ දැන්වීම නැවත “අලුත්ම” ඉහළට ගෙන එයි",
   // email sign-in + phone check
   email: "ඊමේල්",
-  forgotNeedsPhone: "මුරපදය යළි සැකසීමට ඔබේ ගිණුමේ ඇති ජංගම අංකයට SMS කේතයක් එවයි.",
+  sendResetLink: "යළි සැකසීමේ සබැඳිය ඊමේල් කරන්න", resetLinkSent: "මෙම ඊමේල් එකට ගිණුමක් ඇත්නම් අපි සබැඳියක් එව්වෙමු. එය මිනිත්තු 30ක් වලංගුයි. Spam ද බලන්න.",
+  passwordsDontMatch: "මුරපද දෙක සමාන නැත", typeAgain: "නව මුරපදය නැවත ලියන්න",
+  setNewPassword: "නව මුරපදයක් දමන්න", resetLinkBad: "මෙම සබැඳිය කල් ඉකුත් වී හෝ දැනටමත් භාවිත කර ඇත.", askNewLink: "නව සබැඳියක් ඉල්ලන්න",
   emailNeedsPhoneToPost: "දැන්වීම් දැමීමට ජංගම අංකයක් ද තහවුරු කළ යුතුය (SMS කේතය). එය පසුව කළ හැක.",
   loginEmail: "පිවිසුම් ඊමේල්", saveEmail: "ඊමේල් සුරකින්න", notAdded: "එක් කර නැත",
   verifyPhone: "ඔබේ ජංගම අංකය තහවුරු කරන්න", verified: "තහවුරුයි", verify: "තහවුරු කරන්න",

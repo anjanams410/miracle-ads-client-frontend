@@ -15,8 +15,8 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const { setSession } = useAuth();
   const router = useRouter();
   const next = useSearchParams().get("next") || "/";
-  // password reset works through the verified mobile number (SMS); there is no email sender yet
   const [method, setMethod] = useState<Method>("phone");
+  const [linkSent, setLinkSent] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "", email: "", password: "", otp: "", accept_terms: false });
   const [codeSent, setCodeSent] = useState(false);
   const [cooldown, setCooldown] = useState(0);
@@ -29,9 +29,9 @@ export function AuthForm({ mode }: { mode: Mode }) {
     return () => clearTimeout(id);
   }, [cooldown]);
 
-  const byEmail = method === "email" && mode !== "forgot";
+  const byEmail = method === "email";
   const needsCode = mode !== "login" && !byEmail;
-  const showRest = mode === "login" || byEmail || codeSent;
+  const showRest = mode === "login" || (byEmail && mode === "register") || codeSent;
 
   function switchMethod(m: Method) {
     setMethod(m); setError(""); setCodeSent(false); setForm({ ...form, otp: "" });
@@ -54,6 +54,17 @@ export function AuthForm({ mode }: { mode: Mode }) {
     e.preventDefault();
     if (needsCode && !codeSent) return sendCode();
     setBusy(true); setError("");
+    if (mode === "forgot" && byEmail) {
+      try {
+        await api("/auth/password-reset/email-request", { method: "POST", body: JSON.stringify({ email: form.email }) });
+        setLinkSent(true);
+      } catch (err) {
+        setError((err as Error).message);
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     try {
       const who = byEmail ? { email: form.email } : { phone: form.phone };
       const [path, body] =
@@ -81,13 +92,13 @@ export function AuthForm({ mode }: { mode: Mode }) {
     <form onSubmit={submit} className="mx-auto max-w-sm space-y-3 rounded-lg border border-line bg-surface p-5">
       <h1 className="text-xl font-bold">{title}</h1>
 
-      {mode !== "forgot" && (
+      {(
         <div role="tablist" className="flex gap-1 rounded-lg bg-muted p-1">
           <button type="button" role="tab" aria-selected={method === "phone"} className={tab("phone")} onClick={() => switchMethod("phone")}>{t.phone}</button>
           <button type="button" role="tab" aria-selected={method === "email"} className={tab("email")} onClick={() => switchMethod("email")}>{t.email}</button>
         </div>
       )}
-      {mode === "forgot" && <p className="text-xs text-faint">{t.forgotNeedsPhone}</p>}
+      {mode === "forgot" && byEmail && linkSent && <p className="rounded-md bg-muted p-2 text-sm">{t.resetLinkSent}</p>}
 
       {byEmail ? (
         <label className="block text-sm">{t.email}
@@ -142,8 +153,8 @@ export function AuthForm({ mode }: { mode: Mode }) {
       )}
 
       {error && <p className="text-sm text-danger">{error}</p>}
-      <button disabled={busy} className="w-full rounded-md bg-brand py-2.5 font-semibold text-white disabled:opacity-60">
-        {needsCode && !codeSent ? t.sendCode : title}
+      <button disabled={busy || (mode === "forgot" && byEmail && linkSent)} className="w-full rounded-md bg-brand py-2.5 font-semibold text-white disabled:opacity-60">
+        {needsCode && !codeSent ? t.sendCode : mode === "forgot" && byEmail ? t.sendResetLink : title}
       </button>
 
       <div className="space-y-1 text-center text-sm text-faint">
