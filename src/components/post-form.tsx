@@ -6,9 +6,42 @@ import { api, type Category, type District, type Field, type Listing } from "@/l
 import { useAuth } from "@/lib/auth";
 import { pick } from "@/lib/i18n";
 import { isValidPhone, normalizePhone } from "@/lib/validation";
-import { Camera, ChevronLeft, XIcon } from "./icons";
+import { Briefcase, Camera, Car, Check, ChevronLeft, ChevronRight, HomeIcon, MapPin, Phone, Plus, Star, XIcon } from "./icons";
+import { SuccessTick } from "./illustrations";
+import { SectionCard } from "./page-ui";
 import { useLang } from "./providers";
 import { BackButton, CitySelect, PhoneInput } from "./ui";
+import { catStyle } from "@/lib/category-style";
+
+const CAT_ICON: Record<string, (p: React.SVGProps<SVGSVGElement>) => React.ReactElement> = {
+  jobs: Briefcase, vehicles: Car, property: HomeIcon,
+};
+const MAX_PHOTOS = 8;
+const DESC_MAX = 5000;
+const TITLE_MAX = 120;
+
+/** 1 Category → 2 Details → 3 Photos, so people always know where they are. */
+function Stepper({ step, labels }: { step: number; labels: string[] }) {
+  return (
+    <ol className="flex items-center gap-2 text-sm" aria-label="Progress">
+      {labels.map((label, i) => {
+        const n = i + 1;
+        const done = n < step;
+        const on = n === step;
+        return (
+          <li key={label} className="flex flex-1 items-center gap-2" aria-current={on ? "step" : undefined}>
+            <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
+              done ? "bg-ok text-white" : on ? "bg-brand text-white ring-4 ring-brand/15" : "bg-muted text-faint"}`}>
+              {done ? <Check /> : n}
+            </span>
+            <span className={`hidden font-medium sm:inline ${on ? "text-ink" : "text-faint"}`}>{label}</span>
+            {n < labels.length && <span aria-hidden className={`h-0.5 flex-1 rounded-full ${done ? "bg-ok" : "bg-line"}`} />}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 
 type Form = {
   category: string; subcategory: string; title: string; description: string; price: string;
@@ -140,6 +173,19 @@ export function PostForm({ categories, districts }: { categories: Category[]; di
 
   if (!ready || !user) return null;
   const mustVerify = !user.phone || /verify your phone/i.test(error);
+  const steps = [t.stepShort1, t.stepShort2, t.stepShort3];
+  const top = (title: string, back: React.ReactNode) => (
+    <div className="space-y-4">
+      {back}
+      <div className="card space-y-4 p-5">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">{title.replace(/^\d\.\s*/, "")}</h1>
+          <p className="mt-0.5 text-sm text-faint">{t.postHelp}</p>
+        </div>
+        <Stepper step={step} labels={steps} />
+      </div>
+    </div>
+  );
   const verifyBanner = mustVerify && (
     <p role="status" className="rounded-lg border border-accent/50 bg-accent/10 p-3 text-sm">
       {t.verifyToPost} <Link href="/account#phone" className="font-semibold text-link hover:underline">{t.verifyNow}</Link>
@@ -149,23 +195,29 @@ export function PostForm({ categories, districts }: { categories: Category[]; di
   if (step === 1) {
     return (
       <div className="space-y-4">
-        <BackButton fallback="/" />
-        <h1 className="text-2xl font-bold">{t.step1}</h1>
+        {top(t.step1, <BackButton fallback="/" />)}
         {verifyBanner}
-        {categories.map((c) => (
-          <section key={c.slug} className="card p-5">
-            <h2 className="mb-3 font-semibold">{pick(c.label, lang)}</h2>
-            <div className="flex flex-wrap gap-2">
-              {c.subcategories.map((s) => (
-                <button key={s.slug}
-                        onClick={() => { setForm({ ...EMPTY, category: c.slug, subcategory: s.slug }); setStep(2); }}
-                        className="rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium transition hover:border-brand-2 hover:bg-brand-soft hover:text-link">
-                  {pick(s.label, lang)}
-                </button>
-              ))}
-            </div>
-          </section>
-        ))}
+        {categories.map((c) => {
+          const Icon = CAT_ICON[c.slug] ?? Briefcase;
+          return (
+            <section key={c.slug} className="card overflow-hidden">
+              <h2 className="flex items-center gap-3 border-b border-line px-5 py-4 font-semibold">
+                <span aria-hidden className={`flex h-9 w-9 items-center justify-center rounded-xl text-lg ${catStyle(c.slug).soft} ${catStyle(c.slug).text}`}><Icon /></span>
+                {pick(c.label, lang)}
+              </h2>
+              <div className="grid gap-2 p-4 sm:grid-cols-2">
+                {c.subcategories.map((sc) => (
+                  <button key={sc.slug} type="button"
+                          onClick={() => { setForm({ ...EMPTY, category: c.slug, subcategory: sc.slug }); setStep(2); }}
+                          className="group flex items-center justify-between rounded-lg border border-line bg-surface px-4 py-3 text-left text-sm font-medium transition hover:border-brand-2 hover:bg-brand-soft hover:text-link">
+                    {pick(sc.label, lang)}
+                    <ChevronRight className="text-faint transition group-hover:translate-x-0.5 group-hover:text-link" />
+                  </button>
+                ))}
+              </div>
+            </section>
+          );
+        })}
       </div>
     );
   }
@@ -173,123 +225,146 @@ export function PostForm({ categories, districts }: { categories: Category[]; di
   if (step === 3 && ad) {
     return (
       <div className="space-y-4">
-        <h1 className="text-2xl font-bold">{t.step3}</h1>
-        <p className="rounded-lg bg-brand-soft p-3 text-sm">
-          {office && !office.open_now ? `${t.postedPendingClosed} (${office[lang]}).` : t.postedPending}
-        </p>
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-          {ad.images.map((img, n) => (
-            <div key={img.id} className={`relative aspect-[4/3] overflow-hidden rounded-md bg-muted ${n === 0 ? "ring-2 ring-accent" : ""}`}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={img.thumb_url} alt="" className="h-full w-full object-cover" />
-              <button onClick={() => removeImage(img.id)} aria-label={t.delete}
-                      className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white"><XIcon /></button>
-              {n === 0 ? (
-                <span className="absolute left-1 top-1 rounded bg-accent px-1.5 text-[10px] font-bold text-ink">★ {t.cover}</span>
-              ) : (
-                <button onClick={() => moveImage(n, 0)} className="absolute left-1 top-1 rounded bg-black/60 px-1.5 text-[10px] text-white">★ {t.makeCover}</button>
-              )}
-              <div className="absolute bottom-1 left-1 right-1 flex justify-between">
-                <button onClick={() => moveImage(n, n - 1)} disabled={n === 0} aria-label="Move left"
-                        className="rounded bg-black/60 px-2 text-white disabled:opacity-0">◀</button>
-                <button onClick={() => moveImage(n, n + 1)} disabled={n === ad.images.length - 1} aria-label="Move right"
-                        className="rounded bg-black/60 px-2 text-white disabled:opacity-0">▶</button>
-              </div>
-            </div>
-          ))}
+        {top(t.step3, null)}
+        <div role="status" className="flex items-center gap-4 rounded-xl border border-ok/30 bg-ok/10 p-4 text-sm">
+          <SuccessTick className="shrink-0" />
+          <p>{office && !office.open_now ? `${t.postedPendingClosed} (${office[lang]}).` : t.postedPending}</p>
         </div>
-        {ad.images.length < 8 && (
-          <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-line bg-surface p-8 text-center text-sm text-faint transition hover:border-brand-2 hover:text-link">
-            <Camera className="text-3xl" />
-            {busy ? t.posting : t.addPhotos}
-            <input type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden"
-                   disabled={busy} onChange={(e) => { upload(e.target.files); e.target.value = ""; }} />
-          </label>
-        )}
+        <SectionCard icon={<Camera />} title={`${t.stepShort3} (${ad.images.length}/${MAX_PHOTOS})`} description={t.photoTips}>
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {ad.images.map((img, n) => (
+              <li key={img.id} className={`group relative aspect-[4/3] overflow-hidden rounded-lg bg-muted ${n === 0 ? "ring-2 ring-accent ring-offset-2 ring-offset-surface" : "ring-1 ring-line"}`}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={img.thumb_url} alt="" className="h-full w-full object-cover" />
+                <button type="button" onClick={() => removeImage(img.id)} aria-label={t.delete}
+                        className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white transition hover:bg-danger"><XIcon /></button>
+                {n === 0 ? (
+                  <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-md bg-accent px-1.5 py-0.5 text-[11px] font-bold text-[#141c33]"><Star />{t.cover}</span>
+                ) : (
+                  <button type="button" onClick={() => moveImage(n, 0)} className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-md bg-black/65 px-1.5 py-0.5 text-[11px] text-white hover:bg-black/80"><Star />{t.makeCover}</button>
+                )}
+                <div className="absolute inset-x-1.5 bottom-1.5 flex justify-between">
+                  <button type="button" onClick={() => moveImage(n, n - 1)} disabled={n === 0} aria-label={t.moveLeft}
+                          className="flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white disabled:invisible"><ChevronLeft /></button>
+                  <button type="button" onClick={() => moveImage(n, n + 1)} disabled={n === ad.images.length - 1} aria-label={t.moveRight}
+                          className="flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white disabled:invisible"><ChevronRight /></button>
+                </div>
+              </li>
+            ))}
+            {ad.images.length < MAX_PHOTOS && (
+              <li className={ad.images.length === 0 ? "col-span-2 sm:col-span-4" : ""}>
+                <label className="flex h-full min-h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-line bg-muted/40 p-4 text-center text-sm text-faint transition hover:border-brand-2 hover:bg-brand-soft hover:text-link">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-surface text-xl shadow-sm">{busy ? <Camera /> : <Plus />}</span>
+                  {busy ? t.posting : t.addPhotos}
+                  <input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only"
+                         disabled={busy} onChange={(e) => { upload(e.target.files); e.target.value = ""; }} />
+                </label>
+              </li>
+            )}
+          </ul>
+        </SectionCard>
         {verifyBanner}
         {error && <p role="alert" className="rounded-lg bg-danger/10 p-3 text-sm text-danger">{error}</p>}
-        <button onClick={() => router.replace("/my-ads")} className="btn-primary w-full py-3 text-base">
-          {t.done}
+        <button type="button" onClick={() => router.replace("/my-ads")} className="btn-primary w-full py-3 text-base">
+          <Check />{t.done}
         </button>
       </div>
     );
   }
 
+  const lbl = "block text-sm font-medium";
+  const sub = cat?.subcategories.find((x) => x.slug === form.subcategory);
+  const CatIcon = CAT_ICON[form.category] ?? Briefcase;
   return (
     <form onSubmit={save} className="space-y-4">
-      {ad ? <BackButton fallback="/my-ads" /> : (
+      {top(t.step2, ad ? <BackButton fallback="/my-ads" /> : (
         <button type="button" onClick={() => setStep(1)}
                 className="inline-flex items-center gap-1 rounded-full py-1 pl-1.5 pr-3 text-sm font-medium text-faint transition hover:bg-brand-soft hover:text-link">
           <ChevronLeft className="text-lg" />{t.back}
         </button>
-      )}
-      <h1 className="text-2xl font-bold">{t.step2}</h1>
-      <p className="text-sm text-faint">
-        {pick(cat?.label, lang)} › {pick(cat?.subcategories.find((s) => s.slug === form.subcategory)?.label, lang)}{" "}
-        {!ad && <button type="button" onClick={() => setStep(1)} className="ml-2 font-medium text-link hover:underline">{t.edit}</button>}
-      </p>
-      <div className="card space-y-4 p-5">
-        <label className="block text-sm">{t.title} *
-          <input className={input} required minLength={5} maxLength={120} value={form.title}
+      ))}
+      <div className="flex items-center gap-3 rounded-xl border border-brand-2/20 bg-brand-soft px-4 py-3 text-sm">
+        <CatIcon className={`shrink-0 text-lg ${catStyle(form.category).text}`} />
+        <span className="min-w-0 flex-1 truncate font-medium">{pick(cat?.label, lang)} › {pick(sub?.label, lang)}</span>
+        {!ad && <button type="button" onClick={() => setStep(1)} className="shrink-0 font-semibold text-link hover:underline">{t.edit}</button>}
+      </div>
+
+      <SectionCard title={t.secAbout} description={t.secAboutHelp}>
+        <label className={lbl}>{t.title} <span className="text-danger">*</span>
+          <input className={input} required minLength={5} maxLength={TITLE_MAX} value={form.title} placeholder={t.titleHint}
                  onChange={(e) => setForm({ ...form, title: e.target.value })} />
+          <span className="mt-1 block text-right text-xs font-normal text-faint">{t.charsLeft.replace("{n}", String(TITLE_MAX - form.title.length))}</span>
         </label>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {fields.map((f) => (
-            <label key={f.key} className="block text-sm">
-              {pick(f.label, lang)}{f.required ? " *" : ""}
-              {f.type === "select" ? (
-                <select className={input} required={f.required} value={form.attributes[f.key] || ""}
-                        onChange={(e) => setAttr(f.key, e.target.value)}>
-                  <option value="">{t.choose}</option>
-                  {f.options?.map((o) => <option key={o.value} value={o.value}>{pick(o.label, lang)}</option>)}
-                </select>
-              ) : (
-                <input className={input} required={f.required}
-                       type={f.type === "date" ? "date" : "text"} inputMode={f.type === "int" ? "numeric" : undefined}
-                       value={form.attributes[f.key] || ""}
-                       onChange={(e) => setAttr(f.key, f.type === "int" ? e.target.value.replace(/\D/g, "") : e.target.value)} />
-              )}
-            </label>
-          ))}
-        </div>
-        <label className="block text-sm">{t.description} *
-          <textarea className={input} required minLength={20} maxLength={5000} rows={6} value={form.description}
+        {fields.length > 0 && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {fields.map((f) => (
+              <label key={f.key} className={lbl}>
+                {pick(f.label, lang)}{f.required && <span className="text-danger"> *</span>}
+                {f.type === "select" ? (
+                  <select className={input} required={f.required} value={form.attributes[f.key] || ""}
+                          onChange={(e) => setAttr(f.key, e.target.value)}>
+                    <option value="">{t.choose}</option>
+                    {f.options?.map((o) => <option key={o.value} value={o.value}>{pick(o.label, lang)}</option>)}
+                  </select>
+                ) : (
+                  <input className={input} required={f.required}
+                         type={f.type === "date" ? "date" : "text"} inputMode={f.type === "int" ? "numeric" : undefined}
+                         value={form.attributes[f.key] || ""}
+                         onChange={(e) => setAttr(f.key, f.type === "int" ? e.target.value.replace(/\D/g, "") : e.target.value)} />
+                )}
+              </label>
+            ))}
+          </div>
+        )}
+        <label className={lbl}>{t.description} <span className="text-danger">*</span>
+          <textarea className={input} required minLength={20} maxLength={DESC_MAX} rows={7} value={form.description}
                     onChange={(e) => setForm({ ...form, description: e.target.value })} />
+          <span className="mt-1 block text-right text-xs font-normal text-faint">{t.charsLeft.replace("{n}", String(DESC_MAX - form.description.length))}</span>
         </label>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block text-sm">{pick(cat?.price_label, lang) || t.price}
-            <input className={input} inputMode="numeric" value={form.price}
-                   onChange={(e) => setForm({ ...form, price: e.target.value.replace(/\D/g, "") })} />
+      </SectionCard>
+
+      <SectionCard icon={<MapPin />} title={t.secPriceLocation}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className={lbl}>{pick(cat?.price_label, lang) || t.price}
+            <span className="relative mt-1 block">
+              <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-faint">Rs</span>
+              <input className="field pl-10" inputMode="numeric" value={form.price}
+                     onChange={(e) => setForm({ ...form, price: e.target.value.replace(/\D/g, "") })} />
+            </span>
           </label>
-          <label className="flex items-center gap-2 self-end pb-3 text-sm">
-            <input type="checkbox" checked={form.price_negotiable}
+          <label className="flex cursor-pointer items-center gap-2.5 self-end rounded-lg border border-line px-3 py-2.5 text-sm transition hover:border-brand-2/50">
+            <input type="checkbox" className="h-4 w-4 accent-[var(--brand)]" checked={form.price_negotiable}
                    onChange={(e) => setForm({ ...form, price_negotiable: e.target.checked })} />
             {t.negotiable}
           </label>
-          <label className="block text-sm">{t.district} *
+          <label className={lbl}>{t.district} <span className="text-danger">*</span>
             <select className={input} required value={form.district} onChange={(e) => setForm({ ...form, district: e.target.value, city: "" })}>
               <option value="">{t.choose}</option>
               {districts.map((d) => <option key={d.slug} value={d.slug}>{pick(d.label, lang)}</option>)}
             </select>
           </label>
-          <label className="block text-sm">{t.city}
+          <label className={lbl}>{t.city}
             <span className="mt-1 block">
               <CitySelect key={form.district} district={form.district} value={form.city} allowOther
                           onChange={(city) => setForm((f) => ({ ...f, city }))} />
             </span>
           </label>
         </div>
-        <label className="block text-sm">{t.contactPhone}
+      </SectionCard>
+
+      <SectionCard icon={<Phone />} title={t.secContact}>
+        <label className={lbl}>{t.contactPhone}
           <span className="mt-1 block">
             <PhoneInput id="contact-phone" value={form.contact_phone} showError={showErrors}
                         onChange={(contact_phone) => setForm({ ...form, contact_phone })} />
           </span>
         </label>
-      </div>
+      </SectionCard>
+
       {verifyBanner}
       {error && <p role="alert" className="rounded-lg bg-danger/10 p-3 text-sm text-danger">{error}</p>}
       <button disabled={busy} onClick={() => setShowErrors(true)} className="btn-primary w-full py-3 text-base">
-        {busy ? t.posting : t.continueToPhotos}
+        {busy ? t.posting : <>{t.continueToPhotos}<ChevronRight /></>}
       </button>
     </form>
   );

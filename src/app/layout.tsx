@@ -37,7 +37,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className={`${latin.variable} ${sinhala.variable} flex min-h-screen flex-col antialiased`}>
         <Providers lang={lang}>
           <NavTracker />
-          <Header siteName={SITE} categories={nav} />
+          <Header siteName={SITE} />
           <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
           <Footer siteName={SITE} categories={nav} lang={lang} t={t} />
         </Providers>

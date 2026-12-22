@@ -1,25 +1,49 @@
 @import "tailwindcss";
 
 /*
- * Design tokens taken from the Miracle Manpower logo:
- *   navy  #203064 (the "M" mark)   -> --brand
- *   blue  #4660aa (the wordmark)   -> --brand-2
- * --link is a separate token so link text keeps AA contrast in dark mode,
- * where --brand stays dark enough to carry white button text.
- * --accent (amber) is reserved for promotion badges (TOP ad), never for primary actions.
+ * Design tokens.
+ * Brand (from the Miracle Manpower logo): navy #203064 -> --brand, blue #4660aa -> --brand-2.
+ * Header and footer use --chrome (#0b4f8a).
+ * Navy is the anchor (header, primary buttons), but it is no longer used for every surface:
+ * a page that is all blue-on-white tires the eyes. So:
+ *   - neutrals are warm (paper / stone), not blue-grey
+ *   - --cta (warm orange, dark text) marks the one main action: "Post ad", search
+ *   - --price (green) makes prices easy to scan
+ *   - each category has its own hue (jobs teal, vehicles orange, property green) for icons and placeholders
+ * --link stays a separate token so link text keeps AA contrast in dark mode.
+ * --accent (amber) is only for promotion badges (TOP ad).
  */
 :root {
-  --bg: #f4f6fb;
-  --surface: #ffffff;
-  --muted: #eef2f9;
-  --line: #dde3ee;
-  --ink: #141c33;
-  --faint: #5a6684;
+  /* softer than pure white: big white areas glare */
+  --bg: #ebe8e1;
+  --surface: #fbfaf7;
+  --muted: #f2efe9;
+  --line: #dcd7cc;
+  --ink: #23262f;
+  --faint: #66635c;
   --brand: #203064;
   --brand-2: #4660aa;
-  --brand-soft: #e7ecf8;
+  --brand-soft: #eef0f5;
   --link: #3a55a3;
   --accent: #f2a900;
+  --cta: #f59a3c;
+  --cta-hover: #ee8a24;
+  --cta-ink: #2a1a07;
+  --cta-soft: #f3e3cf;
+  --price: #15703f;
+  /* header + footer bar colour (chosen by the owner). Same in light and dark mode. */
+  --chrome: #0b4f8a;
+  --chrome-dark: #083c6b;
+  --chrome-accent: #a9d1f5;
+  /* home hero: a lighter, slightly teal blue so it reads apart from the header bar */
+  --hero-from: #1366a8;
+  --hero-to: #126d80;
+  --cat-jobs: #0f766e;
+  --cat-jobs-soft: #e3f3f1;
+  --cat-vehicles: #b23c0a;
+  --cat-vehicles-soft: #fcebe1;
+  --cat-property: #37711b;
+  --cat-property-soft: #ebf4e2;
   --danger: #c0392b;
   --ok: #1e8449;
   color-scheme: light;
@@ -27,17 +51,28 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0c1222;
-    --surface: #141c31;
-    --muted: #1b2540;
-    --line: #27324f;
-    --ink: #e7ecf7;
-    --faint: #9ba7c4;
+    --bg: #131418;
+    --surface: #1c1e24;
+    --muted: #24272e;
+    --line: #31343c;
+    --ink: #ebe8e2;
+    --faint: #aaa59b;
     --brand: #3a55a3;
     --brand-2: #4f6cc0;
-    --brand-soft: #1d2a4d;
+    --brand-soft: #262a36;
     --link: #93a9ea;
     --accent: #f2b52a;
+    --cta: #f6a24d;
+    --cta-hover: #f8b26a;
+    --cta-ink: #24160a;
+    --cta-soft: #2e2419;
+    --price: #6fcf97;
+    --cat-jobs: #5eccc0;
+    --cat-jobs-soft: #183331;
+    --cat-vehicles: #f39a6b;
+    --cat-vehicles-soft: #36231a;
+    --cat-property: #9bd27a;
+    --cat-property-soft: #233019;
     --danger: #ec7d72;
     --ok: #58c487;
     color-scheme: dark;
@@ -56,6 +91,22 @@
   --color-brand-soft: var(--brand-soft);
   --color-link: var(--link);
   --color-accent: var(--accent);
+  --color-cta: var(--cta);
+  --color-cta-hover: var(--cta-hover);
+  --color-cta-ink: var(--cta-ink);
+  --color-cta-soft: var(--cta-soft);
+  --color-price: var(--price);
+  --color-chrome: var(--chrome);
+  --color-chrome-dark: var(--chrome-dark);
+  --color-chrome-accent: var(--chrome-accent);
+  --color-hero-from: var(--hero-from);
+  --color-hero-to: var(--hero-to);
+  --color-cat-jobs: var(--cat-jobs);
+  --color-cat-jobs-soft: var(--cat-jobs-soft);
+  --color-cat-vehicles: var(--cat-vehicles);
+  --color-cat-vehicles-soft: var(--cat-vehicles-soft);
+  --color-cat-property: var(--cat-property);
+  --color-cat-property-soft: var(--cat-property-soft);
   --color-danger: var(--danger);
   --color-ok: var(--ok);
   --font-sans: var(--font-latin), var(--font-si), system-ui, sans-serif;
@@ -65,6 +116,14 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-latin), var(--font-si), system-ui, sans-serif;
+  /* Sinhala needs more room between lines than Latin; tight lines are a big part of reading fatigue */
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+h1, h2, h3 {
+  line-height: 1.3;
+  letter-spacing: -0.005em;
 }
 
 /* Visible keyboard focus everywhere (WCAG 2.2 – 2.4.7 / 2.4.11) */
@@ -83,7 +142,7 @@ body {
     @apply border-danger focus:border-danger focus:ring-danger/20;
   }
   .card {
-    @apply rounded-xl border border-line bg-surface shadow-sm;
+    @apply rounded-xl border border-line bg-surface shadow-[0_1px_2px_rgba(60,50,30,0.05)];
   }
   .btn-primary {
     @apply inline-flex items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white
@@ -93,7 +152,61 @@ body {
     @apply inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 py-2.5 text-sm
       font-semibold text-ink transition hover:border-brand-2 hover:text-link disabled:opacity-60;
   }
+  /* the one main action on a screen (Post ad, Search): warm, so it stands out from the navy */
+  .btn-cta {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-cta px-4 py-2.5 text-sm font-bold text-cta-ink
+      shadow-sm transition hover:bg-cta-hover disabled:cursor-not-allowed disabled:opacity-60;
+  }
   .label {
     @apply mb-1 block text-sm font-medium text-ink;
   }
+}
+
+/* faint dot grid for coloured panels: texture without clutter */
+.hero-pattern {
+  background-image:
+    radial-gradient(rgb(255 255 255 / 0.09) 1px, transparent 1px),
+    linear-gradient(to right, var(--hero-from), var(--hero-to));
+  background-size: 18px 18px, 100% 100%;
+}
+
+/* ---------- Decorative motion (illustrations). Off for people who ask for reduced motion. ---------- */
+@keyframes float-y {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+@keyframes float-tilt {
+  0%, 100% { transform: translateY(0) rotate(-4deg); }
+  50% { transform: translateY(-8px) rotate(3deg); }
+}
+@keyframes pulse-ring {
+  0% { transform: scale(0.85); opacity: 0.6; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+@keyframes pop-in {
+  0% { transform: scale(0.4); opacity: 0; }
+  70% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+@keyframes draw {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes twinkle {
+  0%, 100% { opacity: 0.25; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.1); }
+}
+.anim-float { animation: float-y 4s ease-in-out infinite; }
+.anim-float-slow { animation: float-y 6s ease-in-out infinite; }
+.anim-tilt { animation: float-tilt 5s ease-in-out infinite; }
+.anim-pulse-ring { animation: pulse-ring 2.2s ease-out infinite; }
+.anim-pop { animation: pop-in 0.5s cubic-bezier(.2,.9,.3,1.2) both; }
+.anim-draw { stroke-dasharray: 60; stroke-dashoffset: 60; animation: draw 0.6s 0.35s ease-out forwards; }
+.anim-twinkle { animation: twinkle 2.6s ease-in-out infinite; }
+.delay-1 { animation-delay: 0.6s; }
+.delay-2 { animation-delay: 1.2s; }
+.delay-3 { animation-delay: 1.8s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-float, .anim-float-slow, .anim-tilt, .anim-pulse-ring, .anim-pop, .anim-twinkle { animation: none; }
+  .anim-draw { animation: none; stroke-dashoffset: 0; }
 }

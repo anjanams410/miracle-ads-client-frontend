@@ -9,6 +9,7 @@ import { normalizePhone } from "@/lib/validation";
 import { useLang } from "./providers";
 import { Check, Mail, Smartphone, User as UserIcon } from "./icons";
 import { BackButton, PasswordInput, PasswordStrength, PhoneInput } from "./ui";
+import { AuthArt } from "./illustrations";
 
 type Mode = "login" | "register" | "forgot";
 type Method = "phone" | "email";
@@ -114,17 +115,17 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const step = codeSent ? 2 : 1;
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="mx-auto max-w-4xl">
       <BackButton fallback="/" className="mb-3" />
-      <div className="card grid overflow-hidden lg:grid-cols-[1fr_1.15fr]">
+      <div className="card mx-auto grid max-w-md overflow-hidden lg:max-w-none lg:grid-cols-2">
         {/* brand panel (desktop) */}
-        <aside className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-[#1a2754] via-[#203064] to-[#4660aa] p-10 text-white lg:flex">
+        <aside className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-chrome-dark via-chrome to-[#1f6fb3] p-7 text-white lg:flex lg:justify-start">
           <div aria-hidden className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-white/5" />
           <div aria-hidden className="pointer-events-none absolute -bottom-24 -left-16 h-80 w-80 rounded-full bg-white/5" />
           <div className="relative">
-            <Image src="/logo-mark-white.png" alt="" width={56} height={56} />
-            <h2 className="mt-8 text-3xl font-bold leading-tight">{t.authPanelTitle}</h2>
-            <ul className="mt-8 space-y-4">
+            <Image src="/logo-mark-white.png" alt="" width={40} height={40} />
+            <h2 className="mt-5 text-xl font-bold leading-snug">{t.authPanelTitle}</h2>
+            <ul className="mt-4 space-y-2.5">
               {[t.authPoint1, t.authPoint2, t.authPoint3].map((point) => (
                 <li key={point} className="flex items-start gap-3 text-white/90">
                   <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/15"><Check className="text-sm" /></span>
@@ -133,13 +134,16 @@ export function AuthForm({ mode }: { mode: Mode }) {
               ))}
             </ul>
           </div>
-          <p className="relative text-xs text-white/60">{t.footerCompany}</p>
+          <div className="relative my-auto pt-6"><AuthArt mode={mode} channel={byEmail ? "email" : "phone"} /></div>
         </aside>
 
-        <form onSubmit={submit} className="space-y-5 p-6 sm:p-10">
+        {/* phones: a short coloured band with the same art, scaled down */}
+        <div className="h-36 overflow-hidden bg-gradient-to-br from-chrome-dark via-chrome to-[#1f6fb3] pt-2 lg:hidden">
+          <div className="origin-top scale-[0.62]"><AuthArt mode={mode} channel={byEmail ? "email" : "phone"} /></div>
+        </div>
+        <form onSubmit={submit} className="space-y-3.5 p-5 sm:p-7">
           <div>
-            <Image src="/logo-mark.png" alt="" width={48} height={48} className="mb-4 lg:hidden dark:rounded-xl dark:bg-white dark:p-1" />
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
+            <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{title}</h1>
             <p className="mt-1.5 text-sm text-faint">{subtitle}</p>
           </div>
 
@@ -180,6 +184,8 @@ export function AuthForm({ mode }: { mode: Mode }) {
                        maxLength={120} autoComplete="email" autoCapitalize="none" spellCheck={false}
                        onChange={(e) => setForm({ ...form, email: e.target.value })} />
               </span>
+              {/* one quiet line instead of a big box: posting still needs a verified phone */}
+              {mode === "register" && <span className="mt-1 flex items-start gap-1 text-xs text-faint"><Smartphone className="mt-0.5 shrink-0" />{t.emailNeedsPhoneToPost}</span>}
             </label>
           ) : (
             <label className="block">
@@ -198,7 +204,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
               <p role="status" className="rounded-lg bg-brand-soft p-3 text-sm">{t.codeSent}</p>
               <label className="block">
                 <span className="label">{t.smsCode}</span>
-                <input className="field py-3 text-center text-2xl font-semibold tracking-[0.5em]" required inputMode="numeric"
+                <input className="field text-center text-xl font-semibold tracking-[0.5em]" required inputMode="numeric"
                        autoComplete="one-time-code" maxLength={6} value={form.otp} autoFocus pattern="\d{6}" placeholder="••••••"
                        onChange={(e) => setForm({ ...form, otp: e.target.value.replace(/\D/g, "").slice(0, 6) })} />
               </label>
@@ -235,10 +241,9 @@ export function AuthForm({ mode }: { mode: Mode }) {
             </div>
           )}
 
-          {mode === "register" && byEmail && <p className="rounded-lg bg-muted p-3 text-xs text-faint">{t.emailNeedsPhoneToPost}</p>}
 
           {mode === "register" && showRest && (
-            <label className="flex items-start gap-2.5 text-sm">
+            <label className="flex items-start gap-2.5 text-xs leading-relaxed text-faint">
               <input type="checkbox" required checked={form.accept_terms} className="mt-0.5 h-4 w-4 accent-[var(--brand)]"
                      onChange={(e) => setForm({ ...form, accept_terms: e.target.checked })} />
               <span>{t.iAccept} <Link href="/terms" target="_blank" className="font-medium text-link hover:underline">{t.terms}</Link>{" "}
@@ -248,15 +253,12 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
           {error && <p role="alert" className="rounded-lg border border-danger/20 bg-danger/10 p-3 text-sm text-danger">{error}</p>}
           <button disabled={busy || (mode === "forgot" && byEmail && linkSent)} onClick={() => setShowErrors(true)}
-                  className="btn-primary w-full py-3.5 text-base">
+                  className="btn-primary w-full py-3">
             {busy && <span aria-hidden className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />}
             {submitLabel}
           </button>
 
-          <div className="flex items-center gap-3 text-xs text-faint">
-            <span className="h-px flex-1 bg-line" />{t.or}<span className="h-px flex-1 bg-line" />
-          </div>
-          <p className="text-center text-sm text-faint">
+          <p className="border-t border-line pt-3.5 text-center text-sm text-faint">
             {mode === "register" ? t.haveAccount : t.noAccount}{" "}
             <Link replace className="font-semibold text-link hover:underline" href={switchHref(mode === "register" ? "login" : "register")}>
               {mode === "register" ? t.login : t.register}

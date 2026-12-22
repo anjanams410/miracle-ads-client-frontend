@@ -13,15 +13,15 @@ export function Footer({ siteName, categories, lang, t }: { siteName: string; ca
   const heading = "mb-4 text-xs font-semibold uppercase tracking-[0.14em] text-white/50";
   const link = "inline-flex items-center gap-1 text-sm text-white/75 transition hover:text-white";
   return (
-    <footer className="mt-16 bg-[#121b3d] text-white">
+    <footer className="mt-16 bg-chrome text-white">
       {/* call to action */}
-      <div className="border-b border-white/10 bg-gradient-to-r from-[#203064] to-[#4660aa]">
+      <div className="bg-cta-soft text-ink">
         <div className="mx-auto flex max-w-6xl flex-col items-start gap-4 px-4 py-8 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-lg font-bold">{t.footerCtaTitle}</p>
-            <p className="mt-1 text-sm text-white/80">{t.footerCtaText}</p>
+            <p className="mt-1 text-sm text-faint">{t.footerCtaText}</p>
           </div>
-          <Link href="/post" className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-white px-5 py-3 text-sm font-bold text-[#203064] shadow-lg transition hover:bg-white/90">
+          <Link href="/post" className="btn-cta shrink-0 px-5 py-3 shadow-md">
             <Plus />{t.postAd}
           </Link>
         </div>
@@ -70,9 +70,8 @@ export function Footer({ siteName, categories, lang, t }: { siteName: string; ca
       </div>
 
       <div className="border-t border-white/10">
-        <div className="mx-auto flex max-w-6xl flex-col gap-1 px-4 py-5 text-xs text-white/55 sm:flex-row sm:justify-between">
+        <div className="mx-auto flex max-w-6xl px-4 py-5 text-xs text-white/55">
           <p>© {new Date().getFullYear()} {siteName}. {t.allRights}</p>
-          <p>{t.footerCompany}</p>
         </div>
       </div>
     </footer>

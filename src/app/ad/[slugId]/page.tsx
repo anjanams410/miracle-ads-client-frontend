@@ -4,6 +4,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { cache } from "react";
 import { ContactBox, Gallery, ReportButton } from "@/components/ad-widgets";
 import { ChevronRight, Clock, Eye, MapPin, Shield } from "@/components/icons";
+import { SaveButton } from "@/components/save-button";
 import { BackButton } from "@/components/ui";
 import { api, ApiError, getCategories, getDistricts, type Listing } from "@/lib/api";
 import { cityName } from "@/lib/cities";
@@ -105,7 +106,7 @@ export default async function AdPage({ params }: { params: Params }) {
       <div className="grid gap-5 md:grid-cols-[1fr_320px]">
         <div className="space-y-5">
           <Gallery images={ad.images} title={ad.title} />
-          <p className="text-3xl font-bold text-brand dark:text-link">
+          <p className="text-3xl font-bold text-price">
             {formatPrice(ad.price)}
             {ad.price_negotiable && <span className="ml-2 text-sm font-normal text-faint">{t.negotiable}</span>}
           </p>
@@ -141,6 +142,7 @@ export default async function AdPage({ params }: { params: Params }) {
             <p className="font-semibold">{ad.seller.name}</p>
             <p className="mb-3 text-xs text-faint">{t.memberSince} {new Date(ad.seller.member_since).getFullYear()}</p>
             {ad.status !== "sold" && <ContactBox phone={ad.contact_phone} title={ad.title} />}
+            <SaveButton id={ad.id} variant="full" className="mt-2 block" />
           </div>
           <div className="rounded-xl border border-brand-2/20 bg-brand-soft p-4 text-sm">
             <p className="mb-1 flex items-center gap-1.5 font-semibold text-ink"><Shield className="text-base text-brand-2" />{t.safetyTitle}</p>

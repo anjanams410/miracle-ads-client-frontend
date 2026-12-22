@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, SearchIcon } from "@/components/icons";
+import { ChevronLeft, ChevronRight, HomeIcon } from "@/components/icons";
+import { NoResultsArt } from "@/components/illustrations";
 import { ListingCard } from "@/components/listing-card";
 import { SearchFilters } from "@/components/search-filters";
 import type { Category, District, Page } from "@/lib/api";
@@ -23,6 +24,11 @@ export function SearchResults({ params, result, categories, districts, lang, t, 
   const page = result.page;
   const pager = "inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-2 font-medium shadow-sm hover:border-brand-2 hover:text-link";
   return (
+    <div className="space-y-3">
+    {/* always a way straight back to the home page, whatever the browser history is */}
+    <Link href="/" className="inline-flex items-center gap-1 rounded-full py-1 pl-1.5 pr-3 text-sm font-medium text-faint transition hover:bg-brand-soft hover:text-link">
+      <ChevronLeft className="text-lg" /><HomeIcon />{t.home}
+    </Link>
     <div className="grid gap-6 md:grid-cols-[280px_1fr]">
       <aside>
         <details className="group md:hidden">
@@ -42,7 +48,7 @@ export function SearchResults({ params, result, categories, districts, lang, t, 
           : <p className="mb-4 mt-1 text-sm text-faint">{result.total.toLocaleString()} {t.results}</p>}
         {result.items.length === 0 ? (
           <div className="card flex flex-col items-center gap-2 p-10 text-center text-faint">
-            <SearchIcon className="text-4xl" />
+            <NoResultsArt />
             <p>{t.noResults}</p>
           </div>
         ) : (
@@ -61,6 +67,7 @@ export function SearchResults({ params, result, categories, districts, lang, t, 
         )}
         {children}
       </section>
+    </div>
     </div>
   );
 }
