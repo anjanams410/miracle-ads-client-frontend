@@ -1,30 +1,46 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens taken from the Miracle Manpower logo:
+ *   navy  #203064 (the "M" mark)   -> --brand
+ *   blue  #4660aa (the wordmark)   -> --brand-2
+ * --link is a separate token so link text keeps AA contrast in dark mode,
+ * where --brand stays dark enough to carry white button text.
+ * --accent (amber) is reserved for promotion badges (TOP ad), never for primary actions.
+ */
 :root {
-  --bg: #f4f6f8;
+  --bg: #f4f6fb;
   --surface: #ffffff;
-  --muted: #eef1f4;
-  --line: #dde3e9;
-  --ink: #17212b;
-  --faint: #5c6b79;
-  --brand: #0b4f8a;
-  --accent: #f5b800;
+  --muted: #eef2f9;
+  --line: #dde3ee;
+  --ink: #141c33;
+  --faint: #5a6684;
+  --brand: #203064;
+  --brand-2: #4660aa;
+  --brand-soft: #e7ecf8;
+  --link: #3a55a3;
+  --accent: #f2a900;
   --danger: #c0392b;
   --ok: #1e8449;
+  color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f151b;
-    --surface: #17202a;
-    --muted: #1f2a35;
-    --line: #2a3744;
-    --ink: #e8eef4;
-    --faint: #9aabbb;
-    --brand: #4c9be0;
-    --accent: #f5b800;
-    --danger: #e57368;
-    --ok: #52be80;
+    --bg: #0c1222;
+    --surface: #141c31;
+    --muted: #1b2540;
+    --line: #27324f;
+    --ink: #e7ecf7;
+    --faint: #9ba7c4;
+    --brand: #3a55a3;
+    --brand-2: #4f6cc0;
+    --brand-soft: #1d2a4d;
+    --link: #93a9ea;
+    --accent: #f2b52a;
+    --danger: #ec7d72;
+    --ok: #58c487;
+    color-scheme: dark;
   }
 }
 
@@ -36,6 +52,9 @@
   --color-ink: var(--ink);
   --color-faint: var(--faint);
   --color-brand: var(--brand);
+  --color-brand-2: var(--brand-2);
+  --color-brand-soft: var(--brand-soft);
+  --color-link: var(--link);
   --color-accent: var(--accent);
   --color-danger: var(--danger);
   --color-ok: var(--ok);
@@ -48,6 +67,33 @@ body {
   font-family: var(--font-latin), var(--font-si), system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  header.bg-brand { background: #0b2f52; }
+/* Visible keyboard focus everywhere (WCAG 2.2 – 2.4.7 / 2.4.11) */
+:where(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--brand-2);
+  outline-offset: 2px;
+}
+
+@layer components {
+  .field {
+    @apply w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink shadow-sm transition
+      placeholder:text-faint/70 focus:border-brand-2 focus:outline-none focus:ring-2 focus:ring-brand-2/25
+      disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .field[aria-invalid="true"] {
+    @apply border-danger focus:border-danger focus:ring-danger/20;
+  }
+  .card {
+    @apply rounded-xl border border-line bg-surface shadow-sm;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white
+      shadow-sm transition hover:bg-brand-2 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 py-2.5 text-sm
+      font-semibold text-ink transition hover:border-brand-2 hover:text-link disabled:opacity-60;
+  }
+  .label {
+    @apply mb-1 block text-sm font-medium text-ink;
+  }
 }

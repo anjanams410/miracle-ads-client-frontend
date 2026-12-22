@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { useLang } from "@/components/providers";
+import { BackButton, PasswordInput } from "@/components/ui";
 import { api, type User } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
@@ -33,33 +34,36 @@ function ResetForm() {
     }
   }
 
-  const input = "w-full rounded-md border border-line bg-surface px-3 py-2.5";
   if (!token) {
     return (
-      <div className="mx-auto max-w-sm space-y-3 rounded-lg border border-line bg-surface p-5">
+      <div className="card mx-auto max-w-md space-y-3 p-6">
         <p className="text-sm">{t.resetLinkBad}</p>
-        <Link href="/forgot" className="text-sm font-semibold text-brand hover:underline">{t.askNewLink}</Link>
+        <Link href="/forgot" replace className="text-sm font-semibold text-link hover:underline">{t.askNewLink}</Link>
       </div>
     );
   }
   return (
-    <form onSubmit={submit} className="mx-auto max-w-sm space-y-3 rounded-lg border border-line bg-surface p-5">
-      <h1 className="text-xl font-bold">{t.setNewPassword}</h1>
-      <label className="block text-sm">{t.newPassword}
-        <input className={input} required type="password" minLength={6} autoComplete="new-password" value={password}
-               onChange={(e) => setPassword(e.target.value)} autoFocus />
+    <div className="mx-auto max-w-md">
+    <BackButton fallback="/login" className="mb-3" />
+    <form onSubmit={submit} className="card space-y-4 p-6 sm:p-8">
+      <h1 className="text-2xl font-bold">{t.setNewPassword}</h1>
+      <label className="block">
+        <span className="label">{t.newPassword}</span>
+        <PasswordInput required minLength={6} maxLength={128} autoComplete="new-password" value={password}
+                       onChange={setPassword} autoFocus />
       </label>
-      <label className="block text-sm">{t.typeAgain}
-        <input className={input} required type="password" minLength={6} autoComplete="new-password" value={again}
-               onChange={(e) => setAgain(e.target.value)} />
+      <label className="block">
+        <span className="label">{t.typeAgain}</span>
+        <PasswordInput required minLength={6} maxLength={128} autoComplete="new-password" value={again} onChange={setAgain} />
       </label>
       {error && (
-        <p className="text-sm text-danger">{error}{" "}
-          {/expired|already used/i.test(error) && <Link href="/forgot" className="font-semibold text-brand hover:underline">{t.askNewLink}</Link>}
+        <p role="alert" className="rounded-lg bg-danger/10 p-3 text-sm text-danger">{error}{" "}
+          {/expired|already used/i.test(error) && <Link href="/forgot" replace className="font-semibold text-link hover:underline">{t.askNewLink}</Link>}
         </p>
       )}
-      <button disabled={busy} className="w-full rounded-md bg-brand py-2.5 font-semibold text-white disabled:opacity-60">{t.setNewPassword}</button>
+      <button disabled={busy} className="btn-primary w-full py-3 text-base">{t.setNewPassword}</button>
     </form>
+    </div>
   );
 }
 

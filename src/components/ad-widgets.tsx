@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { api } from "@/lib/api";
+import { Chat, Flag, Phone } from "./icons";
 import { useLang } from "./providers";
 
 export function Gallery({ images, title }: { images: { id: number; url: string }[]; title: string }) {
@@ -8,7 +9,7 @@ export function Gallery({ images, title }: { images: { id: number; url: string }
   if (!images.length) return null;
   return (
     <div>
-      <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-lg bg-muted">
+      <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl border border-line bg-muted">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={images[i].url} alt={title} className="max-h-full max-w-full object-contain" />
       </div>
@@ -16,7 +17,8 @@ export function Gallery({ images, title }: { images: { id: number; url: string }
         <div className="mt-2 flex gap-2 overflow-x-auto">
           {images.map((img, n) => (
             <button key={img.id} onClick={() => setI(n)}
-                    className={`h-14 w-20 shrink-0 overflow-hidden rounded border-2 ${n === i ? "border-brand" : "border-transparent"}`}>
+                    aria-label={`${n + 1} / ${images.length}`} aria-current={n === i || undefined}
+                    className={`h-14 w-20 shrink-0 overflow-hidden rounded-lg border-2 ${n === i ? "border-brand-2" : "border-transparent opacity-80 hover:opacity-100"}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={img.url} alt="" className="h-full w-full object-cover" />
             </button>
@@ -36,17 +38,17 @@ export function ContactBox({ phone, title }: { phone: string; title: string }) {
   return (
     <div className="space-y-2">
       {shown ? (
-        <a href={`tel:${phone}`} className="block rounded-md bg-brand py-2.5 text-center text-lg font-bold text-white">
-          📞 {local.replace(/(\d{3})(\d{3})(\d{4})/, "$1 $2 $3")}
+        <a href={`tel:${phone}`} className="btn-primary w-full py-3 text-lg">
+          <Phone /> {local.replace(/(\d{3})(\d{3})(\d{4})/, "$1 $2 $3")}
         </a>
       ) : (
-        <button onClick={() => setShown(true)} className="w-full rounded-md bg-brand py-2.5 font-semibold text-white">
-          📞 {masked} · {t.showNumber}
+        <button onClick={() => setShown(true)} className="btn-primary w-full py-3">
+          <Phone /> {masked} · {t.showNumber}
         </button>
       )}
       <a href={wa} target="_blank" rel="noopener noreferrer"
-         className="block rounded-md border border-ok py-2 text-center font-semibold text-ok">
-        {t.whatsapp}
+         className="flex items-center justify-center gap-2 rounded-lg border border-ok py-2.5 font-semibold text-ok transition hover:bg-ok/10">
+        <Chat /> {t.whatsapp}
       </a>
     </div>
   );
@@ -72,16 +74,16 @@ export function ReportButton({ id }: { id: number }) {
 
   if (state === "sent") return <p className="text-sm text-ok">{t.reportSent}</p>;
   if (!open)
-    return <button onClick={() => setOpen(true)} className="text-sm text-danger hover:underline">⚑ {t.report}</button>;
+    return <button onClick={() => setOpen(true)} className="flex items-center gap-1.5 text-sm text-danger hover:underline"><Flag />{t.report}</button>;
   return (
-    <div className="space-y-2 rounded-md border border-line p-3 text-sm">
+    <div className="card space-y-2 p-3 text-sm">
       <select value={reason} onChange={(e) => setReason(e.target.value)}
-              className="w-full rounded border border-line bg-surface px-2 py-1.5">
+              className="field">
         {REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
       </select>
       <textarea value={details} onChange={(e) => setDetails(e.target.value)} maxLength={500} rows={2}
-                className="w-full rounded border border-line bg-surface px-2 py-1.5" />
-      <button onClick={send} className="rounded bg-danger px-3 py-1.5 font-semibold text-white">{t.submit}</button>
+                className="field" />
+      <button onClick={send} className="rounded-lg bg-danger px-4 py-2 font-semibold text-white">{t.submit}</button>
       {state === "error" && <span className="ml-2 text-danger">!</span>}
     </div>
   );

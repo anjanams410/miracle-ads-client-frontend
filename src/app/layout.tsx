@@ -1,13 +1,15 @@
-import type { Metadata } from "next";
-import Link from "next/link";
+import type { Metadata, Viewport } from "next";
 import { Noto_Sans, Noto_Sans_Sinhala } from "next/font/google";
-import { Header } from "@/components/header";
+import { Footer } from "@/components/footer";
+import { Header, type NavCategory } from "@/components/header";
 import { Providers } from "@/components/providers";
+import { NavTracker } from "@/components/ui";
+import { getCategories } from "@/lib/api";
 import { getDict } from "@/lib/server";
 import "./globals.css";
 
-const sinhala = Noto_Sans_Sinhala({ subsets: ["sinhala"], weight: ["400", "600", "700"], display: "swap", variable: "--font-si" });
-const latin = Noto_Sans({ subsets: ["latin"], weight: ["400", "600", "700"], display: "swap", variable: "--font-latin" });
+const sinhala = Noto_Sans_Sinhala({ subsets: ["sinhala"], weight: ["400", "500", "600", "700"], display: "swap", variable: "--font-si" });
+const latin = Noto_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], display: "swap", variable: "--font-latin" });
 
 const SITE = process.env.NEXT_PUBLIC_SITE_NAME || "Miracle Ads";
 
@@ -17,23 +19,27 @@ export const metadata: Metadata = {
   description: "Find jobs, buy and sell vehicles, land, houses and apartments across Sri Lanka.",
 };
 
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#141c31" },
+  ],
+};
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const { lang, t } = await getDict();
+  // header/footer category links; the shell must still render if the API is briefly down
+  const nav: NavCategory[] = await getCategories()
+    .then((cs) => cs.map(({ slug, label }) => ({ slug, label })))
+    .catch(() => []);
   return (
     <html lang={lang}>
-      <body className={`${latin.variable} ${sinhala.variable} min-h-screen antialiased`}>
+      <body className={`${latin.variable} ${sinhala.variable} flex min-h-screen flex-col antialiased`}>
         <Providers lang={lang}>
-          <Header siteName={SITE} />
-          <main className="mx-auto max-w-6xl px-4 py-5">{children}</main>
-          <footer className="mt-10 space-y-2 border-t border-line py-6 text-center text-xs text-faint">
-            <nav className="flex flex-wrap justify-center gap-x-4 gap-y-1">
-              <Link href="/terms" className="hover:underline">{t.terms}</Link>
-              <Link href="/privacy" className="hover:underline">{t.privacy}</Link>
-              <Link href="/prohibited" className="hover:underline">{t.prohibitedItems}</Link>
-              <Link href="/contact" className="hover:underline">{t.contactUs}</Link>
-            </nav>
-            <p>© {new Date().getFullYear()} {SITE} · {t.siteTagline}</p>
-          </footer>
+          <NavTracker />
+          <Header siteName={SITE} categories={nav} />
+          <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
+          <Footer siteName={SITE} categories={nav} lang={lang} t={t} />
         </Providers>
       </body>
     </html>

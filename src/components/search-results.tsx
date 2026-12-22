@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ChevronLeft, ChevronRight, SearchIcon } from "@/components/icons";
 import { ListingCard } from "@/components/listing-card";
 import { SearchFilters } from "@/components/search-filters";
 import type { Category, District, Page } from "@/lib/api";
@@ -20,25 +21,30 @@ export function SearchResults({ params, result, categories, districts, lang, t, 
   const key = new URLSearchParams(params).toString();
   const pages = Math.max(1, Math.ceil(result.total / result.page_size));
   const page = result.page;
+  const pager = "inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-2 font-medium shadow-sm hover:border-brand-2 hover:text-link";
   return (
-    <div className="grid gap-5 md:grid-cols-[260px_1fr]">
+    <div className="grid gap-6 md:grid-cols-[280px_1fr]">
       <aside>
-        <details className="md:hidden">
-          <summary className="mb-2 cursor-pointer rounded-md border border-line bg-surface px-3 py-2 text-sm font-semibold">
+        <details className="group md:hidden">
+          <summary className="card mb-2 flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold">
             {t.filters}
+            <ChevronRight className="transition group-open:rotate-90" />
           </summary>
           <SearchFilters key={key} categories={categories} districts={districts} params={params} />
         </details>
-        <div className="hidden md:block">
+        <div className="sticky top-20 hidden md:block">
           <SearchFilters key={key} categories={categories} districts={districts} params={params} />
         </div>
       </aside>
       <section>
-        <h1 className="text-lg font-semibold">{heading}</h1>
-        {intro ? <p className="mb-3 text-sm text-faint">{intro}</p>
-          : <p className="mb-3 text-sm text-faint">{result.total.toLocaleString()} {t.results}</p>}
+        <h1 className="text-xl font-bold">{heading}</h1>
+        {intro ? <p className="mb-4 mt-1 text-sm text-faint">{intro}</p>
+          : <p className="mb-4 mt-1 text-sm text-faint">{result.total.toLocaleString()} {t.results}</p>}
         {result.items.length === 0 ? (
-          <p className="rounded-lg border border-line bg-surface p-6 text-center text-faint">{t.noResults}</p>
+          <div className="card flex flex-col items-center gap-2 p-10 text-center text-faint">
+            <SearchIcon className="text-4xl" />
+            <p>{t.noResults}</p>
+          </div>
         ) : (
           <div className="grid gap-3">
             {result.items.map((ad) => (
@@ -47,10 +53,10 @@ export function SearchResults({ params, result, categories, districts, lang, t, 
           </div>
         )}
         {pages > 1 && (
-          <nav className="mt-5 flex items-center justify-center gap-3 text-sm">
-            {page > 1 && <Link className="rounded border border-line bg-surface px-3 py-1.5" href={pageHref(page - 1)}>← {t.prev}</Link>}
+          <nav className="mt-6 flex items-center justify-center gap-3 text-sm" aria-label="Pagination">
+            {page > 1 && <Link className={pager} href={pageHref(page - 1)}><ChevronLeft />{t.prev}</Link>}
             <span className="text-faint">{page} / {pages}</span>
-            {page < pages && <Link className="rounded border border-line bg-surface px-3 py-1.5" href={pageHref(page + 1)}>{t.next} →</Link>}
+            {page < pages && <Link className={pager} href={pageHref(page + 1)}>{t.next}<ChevronRight /></Link>}
           </nav>
         )}
         {children}

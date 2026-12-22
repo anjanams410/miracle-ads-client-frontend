@@ -1,7 +1,9 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useState } from "react";
+import { Printer } from "@/components/icons";
 import { useLang } from "@/components/providers";
+import { BackButton } from "@/components/ui";
 import { api, type MyPayment } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatPrice } from "@/lib/format";
@@ -26,7 +28,9 @@ export default function ReceiptPage({ params }: { params: Promise<{ id: string }
   const row = "flex justify-between border-b border-line py-2";
 
   return (
-    <div className="mx-auto max-w-md space-y-4 rounded-lg border border-line bg-surface p-6 print:border-0">
+    <div className="mx-auto max-w-md space-y-3">
+    <BackButton fallback="/payments" className="print:hidden" />
+    <div className="card space-y-4 p-6 print:border-0 print:shadow-none">
       <header className="text-center">
         <p className="text-lg font-bold">{SITE}</p>
         <p className="text-sm text-faint">{t.receipt}</p>
@@ -40,7 +44,8 @@ export default function ReceiptPage({ params }: { params: Promise<{ id: string }
         <p className={row}><span className="text-faint">Method</span>Bank transfer{p.reference ? ` (${p.reference})` : ""}</p>
         <p className="flex justify-between py-3 text-base"><span className="font-semibold">{t.amount}</span><b>{formatPrice(p.amount_lkr)}</b></p>
       </div>
-      <button onClick={() => window.print()} className="w-full rounded-md border border-line py-2 text-sm print:hidden">🖨 {t.print}</button>
+      <button onClick={() => window.print()} className="btn-secondary w-full print:hidden"><Printer /> {t.print}</button>
+    </div>
     </div>
   );
 }

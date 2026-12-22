@@ -92,7 +92,7 @@ export default async function LandingPage({ params, searchParams }: { params: Pa
                 <h2 className="mb-2 font-semibold">{t.browse}</h2>
                 <ul className="flex flex-wrap gap-x-4 gap-y-1">
                   {subLinks.map(({ s, n }) => (
-                    <li key={s.slug}><Link className="text-brand hover:underline" href={landingUrl(l.category.slug, s.slug, l.district?.slug)}>
+                    <li key={s.slug}><Link className="text-link hover:underline" href={landingUrl(l.category.slug, s.slug, l.district?.slug)}>
                       {pick(s.label, lang)}</Link> <span className="text-faint">({n})</span></li>
                   ))}
                 </ul>
@@ -103,7 +103,7 @@ export default async function LandingPage({ params, searchParams }: { params: Pa
                 <h2 className="mb-2 font-semibold">{t.location}</h2>
                 <ul className="flex flex-wrap gap-x-4 gap-y-1">
                   {distLinks.map(({ d, n }) => (
-                    <li key={d.slug}><Link className="text-brand hover:underline" href={landingUrl(l.category.slug, l.sub?.slug, d.slug)}>
+                    <li key={d.slug}><Link className="text-link hover:underline" href={landingUrl(l.category.slug, l.sub?.slug, d.slug)}>
                       {pick(d.label, lang)}</Link> <span className="text-faint">({n})</span></li>
                   ))}
                 </ul>

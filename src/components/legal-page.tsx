@@ -1,10 +1,12 @@
 import type { LegalDoc } from "@/content/legal";
 import type { Dict } from "@/lib/i18n";
+import { BackButton } from "./ui";
 
 export function LegalPage({ doc, t }: { doc: LegalDoc; t: Dict }) {
   const reviewed = process.env.NEXT_PUBLIC_LEGAL_REVIEWED === "true";
   return (
     <article className="mx-auto max-w-3xl space-y-5">
+      <BackButton fallback="/" />
       {!reviewed && <p className="rounded-md border border-accent bg-muted p-3 text-sm">{t.legalDraft}</p>}
       <header>
         <h1 className="text-2xl font-bold">{doc.title}</h1>

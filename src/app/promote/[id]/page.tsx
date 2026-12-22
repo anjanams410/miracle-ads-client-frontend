@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Check } from "@/components/icons";
+import { BackButton } from "@/components/ui";
 import { use, useEffect, useState } from "react";
 import { useLang } from "@/components/providers";
 import { ApiError, api, type Listing } from "@/lib/api";
@@ -59,16 +61,17 @@ export default function PromotePage({ params }: { params: Promise<{ id: string }
   if (unavailable) return <p className="rounded-lg border border-line bg-surface p-6 text-center text-faint">{t.notAvailable}</p>;
   if (done) return (
     <div className="mx-auto max-w-lg space-y-3 rounded-lg border border-line bg-surface p-6 text-center">
-      <p className="text-3xl">✅</p>
+      <Check className="mx-auto text-4xl text-ok" />
       <p>{t.paymentSent}</p>
-      <Link href="/payments" className="text-brand hover:underline">{t.myPayments} →</Link>
+      <Link href="/payments" className="text-link hover:underline">{t.myPayments} →</Link>
     </div>
   );
 
-  const card = "space-y-3 rounded-lg border border-line bg-surface p-4";
+  const card = "card space-y-3 p-5";
   return (
     <form onSubmit={submit} className="mx-auto max-w-lg space-y-4">
-      <h1 className="text-xl font-bold">{t.promoteAd}</h1>
+      <BackButton fallback="/my-ads" />
+      <h1 className="text-2xl font-bold">{t.promoteAd}</h1>
       {ad && <p className="text-sm text-faint">{ad.title}</p>}
 
       <section className={card}>
@@ -82,7 +85,7 @@ export default function PromotePage({ params }: { params: Promise<{ id: string }
                 {p.kind === "top" ? `${t.topAdDesc} · ${p.days} ${t.days}` : t.bumpDesc}
               </span>
             </span>
-            <span className="font-bold text-brand">{formatPrice(p.price_lkr)}</span>
+            <span className="font-bold text-link">{formatPrice(p.price_lkr)}</span>
           </label>
         ))}
       </section>
@@ -92,7 +95,7 @@ export default function PromotePage({ params }: { params: Promise<{ id: string }
         <p className="whitespace-pre-line rounded-md bg-muted p-3 font-mono text-sm">{data?.bank_details || "—"}</p>
         <label className="block text-sm">{t.reference}
           <input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={80}
-                 className="w-full rounded-md border border-line bg-surface px-3 py-2" />
+                 className="field mt-1" />
         </label>
       </section>
 
@@ -104,7 +107,7 @@ export default function PromotePage({ params }: { params: Promise<{ id: string }
       </section>
 
       {error && <p className="text-sm text-danger">{error}</p>}
-      <button disabled={busy || !pkg || !slip} className="w-full rounded-md bg-brand py-2.5 font-semibold text-white disabled:opacity-50">
+      <button disabled={busy || !pkg || !slip} className="btn-primary w-full py-3 text-base">
         {busy ? t.posting : t.submitPayment}
       </button>
     </form>

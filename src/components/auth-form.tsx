@@ -1,20 +1,30 @@
 "use client";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, type User } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { normalizePhone } from "@/lib/validation";
 import { useLang } from "./providers";
+import { Check, Mail, Smartphone, User as UserIcon } from "./icons";
+import { BackButton, PasswordInput, PasswordStrength, PhoneInput } from "./ui";
 
 type Mode = "login" | "register" | "forgot";
 type Method = "phone" | "email";
 type Session = { access_token: string; user: User };
 
+/** Only same-site relative paths: "//evil.com" or "/\evil.com" would be an open redirect. */
+function safeNext(raw: string | null): string {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) return "/";
+  return raw;
+}
+
 export function AuthForm({ mode }: { mode: Mode }) {
   const { t } = useLang();
-  const { setSession } = useAuth();
+  const { user, ready, setSession } = useAuth();
   const router = useRouter();
-  const next = useSearchParams().get("next") || "/";
+  const next = safeNext(useSearchParams().get("next"));
   const [method, setMethod] = useState<Method>("phone");
   const [linkSent, setLinkSent] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "", email: "", password: "", otp: "", accept_terms: false });
@@ -22,6 +32,12 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const [cooldown, setCooldown] = useState(0);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showErrors, setShowErrors] = useState(false);
+
+  // Already logged in (e.g. pressed Back onto /login): don't show the form again, go on.
+  useEffect(() => {
+    if (ready && user && !busy) router.replace(next);
+  }, [ready, user, busy, next, router]);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -34,13 +50,13 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const showRest = mode === "login" || (byEmail && mode === "register") || codeSent;
 
   function switchMethod(m: Method) {
-    setMethod(m); setError(""); setCodeSent(false); setForm({ ...form, otp: "" });
+    setMethod(m); setError(""); setCodeSent(false); setLinkSent(false); setShowErrors(false); setForm({ ...form, otp: "" });
   }
 
-  async function sendCode() {
+  async function sendCode(phone: string) {
     setBusy(true); setError("");
     try {
-      await api("/auth/otp", { method: "POST", body: JSON.stringify({ phone: form.phone, purpose: mode === "forgot" ? "reset" : "register" }) });
+      await api("/auth/otp", { method: "POST", body: JSON.stringify({ phone, purpose: mode === "forgot" ? "reset" : "register" }) });
       setCodeSent(true);
       setCooldown(60);
     } catch (err) {
@@ -52,11 +68,14 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (needsCode && !codeSent) return sendCode();
+    const phone = byEmail ? null : normalizePhone(form.phone);
+    if (!byEmail && !phone) { setShowErrors(true); return; }
+    if (needsCode && !codeSent) return sendCode(phone!);
     setBusy(true); setError("");
+
     if (mode === "forgot" && byEmail) {
       try {
-        await api("/auth/password-reset/email-request", { method: "POST", body: JSON.stringify({ email: form.email }) });
+        await api("/auth/password-reset/email-request", { method: "POST", body: JSON.stringify({ email: form.email.trim() }) });
         setLinkSent(true);
       } catch (err) {
         setError((err as Error).message);
@@ -65,109 +84,186 @@ export function AuthForm({ mode }: { mode: Mode }) {
       }
       return;
     }
+
     try {
-      const who = byEmail ? { email: form.email } : { phone: form.phone };
+      const who = byEmail ? { email: form.email.trim() } : { phone };
       const [path, body] =
         mode === "login" ? ["/auth/login", { ...who, password: form.password }]
         : mode === "register"
           ? ["/auth/register", { ...who, name: form.name, password: form.password, accept_terms: form.accept_terms,
                                  ...(byEmail ? {} : { otp: form.otp }) }]
-        : ["/auth/password-reset", { phone: form.phone, otp: form.otp, password: form.password }];
+        : ["/auth/password-reset", { phone, otp: form.otp, password: form.password }];
       const res = await api<Session>(path, { method: "POST", body: JSON.stringify(body) });
       setSession(res.access_token, res.user);
-      router.push(next.startsWith("/") ? next : "/");
+      // replace, not push: the login page must not stay in history (Back would land on it again)
+      router.replace(next);
     } catch (err) {
       setError((err as Error).message);
-    } finally {
       setBusy(false);
     }
   }
 
-  const input = "w-full rounded-md border border-line bg-surface px-3 py-2.5";
   const title = mode === "login" ? t.login : mode === "register" ? t.register : t.forgotPassword;
+  const subtitle = mode === "login" ? t.welcomeBack : mode === "register" ? t.createAccount : t.resetHelp;
+  const switchHref = (to: Mode) => `/${to}?next=${encodeURIComponent(next)}`;
   const tab = (m: Method) =>
-    `flex-1 rounded-md py-2 text-sm font-medium ${method === m ? "bg-surface shadow-sm" : "text-faint"}`;
+    `rounded-lg py-2.5 text-sm font-semibold transition ${method === m ? "bg-surface text-ink shadow-sm" : "text-faint hover:text-ink"}`;
+  const submitLabel = needsCode && !codeSent ? t.sendCode : mode === "forgot" && byEmail ? t.sendResetLink : title;
+
+  const steps = mode !== "login" && !byEmail ? [t.stepVerify, mode === "register" ? t.stepDetails : t.newPassword] : null;
+  const step = codeSent ? 2 : 1;
 
   return (
-    <form onSubmit={submit} className="mx-auto max-w-sm space-y-3 rounded-lg border border-line bg-surface p-5">
-      <h1 className="text-xl font-bold">{title}</h1>
+    <div className="mx-auto max-w-5xl">
+      <BackButton fallback="/" className="mb-3" />
+      <div className="card grid overflow-hidden lg:grid-cols-[1fr_1.15fr]">
+        {/* brand panel (desktop) */}
+        <aside className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-[#1a2754] via-[#203064] to-[#4660aa] p-10 text-white lg:flex">
+          <div aria-hidden className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-white/5" />
+          <div aria-hidden className="pointer-events-none absolute -bottom-24 -left-16 h-80 w-80 rounded-full bg-white/5" />
+          <div className="relative">
+            <Image src="/logo-mark-white.png" alt="" width={56} height={56} />
+            <h2 className="mt-8 text-3xl font-bold leading-tight">{t.authPanelTitle}</h2>
+            <ul className="mt-8 space-y-4">
+              {[t.authPoint1, t.authPoint2, t.authPoint3].map((point) => (
+                <li key={point} className="flex items-start gap-3 text-white/90">
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/15"><Check className="text-sm" /></span>
+                  <span className="text-sm leading-relaxed">{point}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <p className="relative text-xs text-white/60">{t.footerCompany}</p>
+        </aside>
 
-      {(
-        <div role="tablist" className="flex gap-1 rounded-lg bg-muted p-1">
-          <button type="button" role="tab" aria-selected={method === "phone"} className={tab("phone")} onClick={() => switchMethod("phone")}>{t.phone}</button>
-          <button type="button" role="tab" aria-selected={method === "email"} className={tab("email")} onClick={() => switchMethod("email")}>{t.email}</button>
-        </div>
-      )}
-      {mode === "forgot" && byEmail && linkSent && <p className="rounded-md bg-muted p-2 text-sm">{t.resetLinkSent}</p>}
+        <form onSubmit={submit} className="space-y-5 p-6 sm:p-10">
+          <div>
+            <Image src="/logo-mark.png" alt="" width={48} height={48} className="mb-4 lg:hidden dark:rounded-xl dark:bg-white dark:p-1" />
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
+            <p className="mt-1.5 text-sm text-faint">{subtitle}</p>
+          </div>
 
-      {byEmail ? (
-        <label className="block text-sm">{t.email}
-          <input className={input} required type="email" inputMode="email" placeholder="name@example.com" value={form.email}
-                 autoComplete="email" onChange={(e) => setForm({ ...form, email: e.target.value })} />
-        </label>
-      ) : (
-        <label className="block text-sm">{t.phone}
-          <input className={input} required inputMode="tel" placeholder="07XXXXXXXX" value={form.phone} disabled={codeSent}
-                 autoComplete="tel" onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-        </label>
-      )}
+          {steps && (
+            <ol className="flex items-center gap-2 text-xs font-semibold" aria-label="Steps">
+              {steps.map((label, i) => {
+                const n = i + 1; const done = step > n; const current = step === n;
+                return (
+                  <li key={label} className="flex flex-1 items-center gap-2" aria-current={current ? "step" : undefined}>
+                    <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${done ? "bg-ok text-white" : current ? "bg-brand text-white" : "bg-muted text-faint"}`}>
+                      {done ? <Check /> : n}
+                    </span>
+                    <span className={current ? "text-ink" : "text-faint"}>{label}</span>
+                    {n < steps.length && <span className={`h-px flex-1 ${done ? "bg-ok" : "bg-line"}`} />}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
 
-      {needsCode && codeSent && (
-        <>
-          <p className="rounded-md bg-muted p-2 text-sm">{t.codeSent}</p>
-          <label className="block text-sm">{t.smsCode}
-            <input className={`${input} text-center text-xl tracking-[0.4em]`} required inputMode="numeric"
-                   autoComplete="one-time-code" maxLength={6} value={form.otp} autoFocus
-                   onChange={(e) => setForm({ ...form, otp: e.target.value.replace(/\D/g, "").slice(0, 6) })} />
-          </label>
-          <button type="button" disabled={cooldown > 0 || busy} onClick={sendCode} className="text-xs text-brand disabled:text-faint">
-            {cooldown > 0 ? `${t.resend} (${cooldown})` : t.resend}
+          <div role="tablist" aria-label={`${t.phone} / ${t.email}`} className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+            <button type="button" role="tab" aria-selected={method === "phone"} className={tab("phone")} onClick={() => switchMethod("phone")}>
+              <Smartphone className="mr-1.5 inline text-base" />{t.phoneShort}
+            </button>
+            <button type="button" role="tab" aria-selected={method === "email"} className={tab("email")} onClick={() => switchMethod("email")}>
+              <Mail className="mr-1.5 inline text-base" />{t.email}
+            </button>
+          </div>
+
+          {mode === "forgot" && byEmail && linkSent && <p role="status" className="rounded-lg bg-ok/10 p-3 text-sm text-ok">{t.resetLinkSent}</p>}
+
+          {byEmail ? (
+            <label className="block">
+              <span className="label">{t.email}</span>
+              <span className="relative block">
+                <Mail className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-lg text-faint" />
+                <input className="field pl-10" required type="email" inputMode="email" placeholder="name@example.com" value={form.email}
+                       maxLength={120} autoComplete="email" autoCapitalize="none" spellCheck={false}
+                       onChange={(e) => setForm({ ...form, email: e.target.value })} />
+              </span>
+            </label>
+          ) : (
+            <label className="block">
+              <span className="label">{t.phone}</span>
+              <PhoneInput id="auth-phone" icon required value={form.phone} disabled={codeSent} showError={showErrors}
+                          onChange={(phone) => setForm({ ...form, phone })} />
+              {codeSent && (
+                <button type="button" onClick={() => { setCodeSent(false); setForm({ ...form, otp: "" }); }}
+                        className="mt-1.5 text-xs font-medium text-link hover:underline">{t.edit}</button>
+              )}
+            </label>
+          )}
+
+          {needsCode && codeSent && (
+            <>
+              <p role="status" className="rounded-lg bg-brand-soft p-3 text-sm">{t.codeSent}</p>
+              <label className="block">
+                <span className="label">{t.smsCode}</span>
+                <input className="field py-3 text-center text-2xl font-semibold tracking-[0.5em]" required inputMode="numeric"
+                       autoComplete="one-time-code" maxLength={6} value={form.otp} autoFocus pattern="\d{6}" placeholder="••••••"
+                       onChange={(e) => setForm({ ...form, otp: e.target.value.replace(/\D/g, "").slice(0, 6) })} />
+              </label>
+              <button type="button" disabled={cooldown > 0 || busy} onClick={() => { const p = normalizePhone(form.phone); if (p) sendCode(p); }}
+                      className="text-sm font-medium text-link disabled:text-faint">
+                {cooldown > 0 ? `${t.resend} (${cooldown})` : t.resend}
+              </button>
+            </>
+          )}
+
+          {mode === "register" && showRest && (
+            <label className="block">
+              <span className="label">{t.name}</span>
+              <span className="relative block">
+                <UserIcon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-lg text-faint" />
+                <input className="field pl-10" required minLength={2} maxLength={80} value={form.name} autoComplete="name"
+                       onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              </span>
+            </label>
+          )}
+
+          {showRest && (
+            <div>
+              <div className="mb-1 flex items-baseline justify-between">
+                <label htmlFor="auth-password" className="text-sm font-medium">{mode === "forgot" ? t.newPassword : t.password}</label>
+                {mode === "login" && (
+                  <Link replace className="text-sm font-medium text-link hover:underline" href={switchHref("forgot")}>{t.forgotPassword}</Link>
+                )}
+              </div>
+              <PasswordInput id="auth-password" icon required minLength={6} maxLength={128} value={form.password}
+                             autoComplete={mode === "login" ? "current-password" : "new-password"}
+                             onChange={(password) => setForm({ ...form, password })} />
+              {mode !== "login" && <PasswordStrength value={form.password} />}
+            </div>
+          )}
+
+          {mode === "register" && byEmail && <p className="rounded-lg bg-muted p-3 text-xs text-faint">{t.emailNeedsPhoneToPost}</p>}
+
+          {mode === "register" && showRest && (
+            <label className="flex items-start gap-2.5 text-sm">
+              <input type="checkbox" required checked={form.accept_terms} className="mt-0.5 h-4 w-4 accent-[var(--brand)]"
+                     onChange={(e) => setForm({ ...form, accept_terms: e.target.checked })} />
+              <span>{t.iAccept} <Link href="/terms" target="_blank" className="font-medium text-link hover:underline">{t.terms}</Link>{" "}
+                {t.andThe} <Link href="/privacy" target="_blank" className="font-medium text-link hover:underline">{t.privacy}</Link></span>
+            </label>
+          )}
+
+          {error && <p role="alert" className="rounded-lg border border-danger/20 bg-danger/10 p-3 text-sm text-danger">{error}</p>}
+          <button disabled={busy || (mode === "forgot" && byEmail && linkSent)} onClick={() => setShowErrors(true)}
+                  className="btn-primary w-full py-3.5 text-base">
+            {busy && <span aria-hidden className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />}
+            {submitLabel}
           </button>
-        </>
-      )}
 
-      {mode === "register" && showRest && (
-        <label className="block text-sm">{t.name}
-          <input className={input} required minLength={2} value={form.name}
-                 onChange={(e) => setForm({ ...form, name: e.target.value })} />
-        </label>
-      )}
-
-      {showRest && (
-        <label className="block text-sm">{mode === "forgot" ? t.newPassword : t.password}
-          <input className={input} required type="password" minLength={6} value={form.password}
-                 autoComplete={mode === "login" ? "current-password" : "new-password"}
-                 onChange={(e) => setForm({ ...form, password: e.target.value })} />
-        </label>
-      )}
-
-      {mode === "register" && byEmail && <p className="text-xs text-faint">{t.emailNeedsPhoneToPost}</p>}
-
-      {mode === "register" && showRest && (
-        <label className="flex items-start gap-2 text-xs">
-          <input type="checkbox" required checked={form.accept_terms} className="mt-0.5"
-                 onChange={(e) => setForm({ ...form, accept_terms: e.target.checked })} />
-          <span>{t.iAccept} <Link href="/terms" target="_blank" className="text-brand hover:underline">{t.terms}</Link>{" "}
-            {t.andThe} <Link href="/privacy" target="_blank" className="text-brand hover:underline">{t.privacy}</Link></span>
-        </label>
-      )}
-
-      {error && <p className="text-sm text-danger">{error}</p>}
-      <button disabled={busy || (mode === "forgot" && byEmail && linkSent)} className="w-full rounded-md bg-brand py-2.5 font-semibold text-white disabled:opacity-60">
-        {needsCode && !codeSent ? t.sendCode : mode === "forgot" && byEmail ? t.sendResetLink : title}
-      </button>
-
-      <div className="space-y-1 text-center text-sm text-faint">
-        {mode === "login" && (
-          <p><Link className="text-brand hover:underline" href={`/forgot?next=${encodeURIComponent(next)}`}>{t.forgotPassword}</Link></p>
-        )}
-        <p>
-          {mode === "register" ? t.haveAccount : t.noAccount}{" "}
-          <Link className="text-brand hover:underline" href={`/${mode === "register" ? "login" : "register"}?next=${encodeURIComponent(next)}`}>
-            {mode === "register" ? t.login : t.register}
-          </Link>
-        </p>
+          <div className="flex items-center gap-3 text-xs text-faint">
+            <span className="h-px flex-1 bg-line" />{t.or}<span className="h-px flex-1 bg-line" />
+          </div>
+          <p className="text-center text-sm text-faint">
+            {mode === "register" ? t.haveAccount : t.noAccount}{" "}
+            <Link replace className="font-semibold text-link hover:underline" href={switchHref(mode === "register" ? "login" : "register")}>
+              {mode === "register" ? t.login : t.register}
+            </Link>
+          </p>
+        </form>
       </div>
-    </form>
+    </div>
   );
 }
