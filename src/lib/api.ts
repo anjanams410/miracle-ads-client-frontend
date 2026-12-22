@@ -57,7 +57,10 @@ export type MyPayment = {
   buyer_name: string; buyer_phone: string;
 };
 
-export type User = { id: number; name: string; phone: string; role: string; created_at: string };
+export type User = {
+  id: number; name: string; phone: string | null; email: string | null; phone_verified: boolean;
+  role: string; created_at: string;
+};
 
 /** Base URL: server-side rendering can use the internal Docker address. */
 export function apiBase(): string {

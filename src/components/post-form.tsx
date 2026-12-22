@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { api, type Category, type District, type Field, type Listing } from "@/lib/api";
@@ -128,11 +129,18 @@ export function PostForm({ categories, districts }: { categories: Category[]; di
   const setAttr = (k: string, v: string) => setForm({ ...form, attributes: { ...form.attributes, [k]: v } });
 
   if (!ready || !user) return null;
+  const mustVerify = !user.phone || /verify your phone/i.test(error);
+  const verifyBanner = mustVerify && (
+    <p className="rounded-md border border-warn bg-muted p-3 text-sm">
+      {t.verifyToPost} <Link href="/account#phone" className="font-semibold text-brand hover:underline">{t.verifyNow}</Link>
+    </p>
+  );
 
   if (step === 1) {
     return (
       <div className="space-y-4">
         <h1 className="text-xl font-bold">{t.step1}</h1>
+        {verifyBanner}
         {categories.map((c) => (
           <section key={c.slug} className="rounded-lg border border-line bg-surface p-4">
             <h2 className="mb-2 font-semibold">{pick(c.label, lang)}</h2>
@@ -186,6 +194,7 @@ export function PostForm({ categories, districts }: { categories: Category[]; di
                    disabled={busy} onChange={(e) => { upload(e.target.files); e.target.value = ""; }} />
           </label>
         )}
+        {verifyBanner}
         {error && <p className="text-sm text-danger">{error}</p>}
         <button onClick={() => router.push("/my-ads")} className="w-full rounded-md bg-brand py-2.5 font-semibold text-white">
           {t.done}
@@ -254,6 +263,7 @@ export function PostForm({ categories, districts }: { categories: Category[]; di
                  onChange={(e) => setForm({ ...form, contact_phone: e.target.value })} />
         </label>
       </div>
+      {verifyBanner}
       {error && <p className="text-sm text-danger">{error}</p>}
       <button disabled={busy} className="w-full rounded-md bg-brand py-2.5 font-semibold text-white disabled:opacity-60">
         {busy ? t.posting : t.continueToPhotos}

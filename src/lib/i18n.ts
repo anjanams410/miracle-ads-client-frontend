@@ -148,6 +148,14 @@ const en = {
   days: "days",
   topAdDesc: "Shown at the top of the list",
   bumpDesc: "Moves your ad back to the top of “newest”",
+  // email sign-in + phone check
+  email: "Email",
+  forgotNeedsPhone: "Password reset sends an SMS code to the mobile number on your account.",
+  emailNeedsPhoneToPost: "To post ads you will also need to verify a mobile number (SMS code). You can do it later.",
+  loginEmail: "Login email", saveEmail: "Save email", notAdded: "Not added",
+  verifyPhone: "Verify your mobile number", verified: "Verified", verify: "Verify",
+  verifyPhoneHelp: "Ads need a verified mobile number. We send a 6-digit code by SMS.",
+  verifyToPost: "Verify your mobile number before posting an ad.", verifyNow: "Verify now",
 };
 
 const si: typeof en = {
@@ -296,6 +304,14 @@ const si: typeof en = {
   days: "දින",
   topAdDesc: "ලැයිස්තුවේ ඉහළින්ම පෙන්වයි",
   bumpDesc: "ඔබේ දැන්වීම නැවත “අලුත්ම” ඉහළට ගෙන එයි",
+  // email sign-in + phone check
+  email: "ඊමේල්",
+  forgotNeedsPhone: "මුරපදය යළි සැකසීමට ඔබේ ගිණුමේ ඇති ජංගම අංකයට SMS කේතයක් එවයි.",
+  emailNeedsPhoneToPost: "දැන්වීම් දැමීමට ජංගම අංකයක් ද තහවුරු කළ යුතුය (SMS කේතය). එය පසුව කළ හැක.",
+  loginEmail: "පිවිසුම් ඊමේල්", saveEmail: "ඊමේල් සුරකින්න", notAdded: "එක් කර නැත",
+  verifyPhone: "ඔබේ ජංගම අංකය තහවුරු කරන්න", verified: "තහවුරුයි", verify: "තහවුරු කරන්න",
+  verifyPhoneHelp: "දැන්වීම් සඳහා තහවුරු කළ ජංගම අංකයක් අවශ්‍යයි. අපි SMS මගින් ඉලක්කම් 6ක කේතයක් එවන්නෙමු.",
+  verifyToPost: "දැන්වීමක් දැමීමට පෙර ඔබේ ජංගම අංකය තහවුරු කරන්න.", verifyNow: "දැන් තහවුරු කරන්න",
 };
 
 export const dict = { en, si };

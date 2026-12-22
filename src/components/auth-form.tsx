@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { useLang } from "./providers";
 
 type Mode = "login" | "register" | "forgot";
+type Method = "phone" | "email";
 type Session = { access_token: string; user: User };
 
 export function AuthForm({ mode }: { mode: Mode }) {
@@ -14,7 +15,9 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const { setSession } = useAuth();
   const router = useRouter();
   const next = useSearchParams().get("next") || "/";
-  const [form, setForm] = useState({ name: "", phone: "", password: "", otp: "", accept_terms: false });
+  // password reset works through the verified mobile number (SMS); there is no email sender yet
+  const [method, setMethod] = useState<Method>("phone");
+  const [form, setForm] = useState({ name: "", phone: "", email: "", password: "", otp: "", accept_terms: false });
   const [codeSent, setCodeSent] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [error, setError] = useState("");
@@ -26,7 +29,13 @@ export function AuthForm({ mode }: { mode: Mode }) {
     return () => clearTimeout(id);
   }, [cooldown]);
 
-  const needsCode = mode !== "login";
+  const byEmail = method === "email" && mode !== "forgot";
+  const needsCode = mode !== "login" && !byEmail;
+  const showRest = mode === "login" || byEmail || codeSent;
+
+  function switchMethod(m: Method) {
+    setMethod(m); setError(""); setCodeSent(false); setForm({ ...form, otp: "" });
+  }
 
   async function sendCode() {
     setBusy(true); setError("");
@@ -46,9 +55,12 @@ export function AuthForm({ mode }: { mode: Mode }) {
     if (needsCode && !codeSent) return sendCode();
     setBusy(true); setError("");
     try {
+      const who = byEmail ? { email: form.email } : { phone: form.phone };
       const [path, body] =
-        mode === "login" ? ["/auth/login", { phone: form.phone, password: form.password }]
-        : mode === "register" ? ["/auth/register", form]
+        mode === "login" ? ["/auth/login", { ...who, password: form.password }]
+        : mode === "register"
+          ? ["/auth/register", { ...who, name: form.name, password: form.password, accept_terms: form.accept_terms,
+                                 ...(byEmail ? {} : { otp: form.otp }) }]
         : ["/auth/password-reset", { phone: form.phone, otp: form.otp, password: form.password }];
       const res = await api<Session>(path, { method: "POST", body: JSON.stringify(body) });
       setSession(res.access_token, res.user);
@@ -62,15 +74,32 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
   const input = "w-full rounded-md border border-line bg-surface px-3 py-2.5";
   const title = mode === "login" ? t.login : mode === "register" ? t.register : t.forgotPassword;
+  const tab = (m: Method) =>
+    `flex-1 rounded-md py-2 text-sm font-medium ${method === m ? "bg-surface shadow-sm" : "text-faint"}`;
 
   return (
     <form onSubmit={submit} className="mx-auto max-w-sm space-y-3 rounded-lg border border-line bg-surface p-5">
       <h1 className="text-xl font-bold">{title}</h1>
 
-      <label className="block text-sm">{t.phone}
-        <input className={input} required inputMode="tel" placeholder="07XXXXXXXX" value={form.phone} disabled={codeSent}
-               autoComplete="tel" onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-      </label>
+      {mode !== "forgot" && (
+        <div role="tablist" className="flex gap-1 rounded-lg bg-muted p-1">
+          <button type="button" role="tab" aria-selected={method === "phone"} className={tab("phone")} onClick={() => switchMethod("phone")}>{t.phone}</button>
+          <button type="button" role="tab" aria-selected={method === "email"} className={tab("email")} onClick={() => switchMethod("email")}>{t.email}</button>
+        </div>
+      )}
+      {mode === "forgot" && <p className="text-xs text-faint">{t.forgotNeedsPhone}</p>}
+
+      {byEmail ? (
+        <label className="block text-sm">{t.email}
+          <input className={input} required type="email" inputMode="email" placeholder="name@example.com" value={form.email}
+                 autoComplete="email" onChange={(e) => setForm({ ...form, email: e.target.value })} />
+        </label>
+      ) : (
+        <label className="block text-sm">{t.phone}
+          <input className={input} required inputMode="tel" placeholder="07XXXXXXXX" value={form.phone} disabled={codeSent}
+                 autoComplete="tel" onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+        </label>
+      )}
 
       {needsCode && codeSent && (
         <>
@@ -86,14 +115,14 @@ export function AuthForm({ mode }: { mode: Mode }) {
         </>
       )}
 
-      {mode === "register" && codeSent && (
+      {mode === "register" && showRest && (
         <label className="block text-sm">{t.name}
           <input className={input} required minLength={2} value={form.name}
                  onChange={(e) => setForm({ ...form, name: e.target.value })} />
         </label>
       )}
 
-      {(mode === "login" || codeSent) && (
+      {showRest && (
         <label className="block text-sm">{mode === "forgot" ? t.newPassword : t.password}
           <input className={input} required type="password" minLength={6} value={form.password}
                  autoComplete={mode === "login" ? "current-password" : "new-password"}
@@ -101,7 +130,9 @@ export function AuthForm({ mode }: { mode: Mode }) {
         </label>
       )}
 
-      {mode === "register" && codeSent && (
+      {mode === "register" && byEmail && <p className="text-xs text-faint">{t.emailNeedsPhoneToPost}</p>}
+
+      {mode === "register" && showRest && (
         <label className="flex items-start gap-2 text-xs">
           <input type="checkbox" required checked={form.accept_terms} className="mt-0.5"
                  onChange={(e) => setForm({ ...form, accept_terms: e.target.checked })} />
