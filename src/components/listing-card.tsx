@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Category, District, ListingCard as Card } from "@/lib/api";
 import { cityName } from "@/lib/cities";
-import { adUrl, cardSummary, districtName, formatPrice, subName, timeAgo } from "@/lib/format";
+import { adUrl, cardSummary, districtName, formatPriceRange, subName, timeAgo } from "@/lib/format";
 import type { Dict, Lang } from "@/lib/i18n";
 import { Briefcase, Car, Clock, HomeIcon, MapPin } from "./icons";
 import { SaveButton } from "./save-button";
@@ -49,7 +49,7 @@ export function ListingCard({ ad, categories, districts, lang, t, badge }: {
         </p>
         {summary && <p className="mt-0.5 truncate text-xs text-faint">{summary}</p>}
         <div className="mt-auto flex items-baseline justify-between gap-2 pt-1">
-          <span className="font-bold text-price">{formatPrice(ad.price)}</span>
+          <span className="font-bold text-price">{formatPriceRange(ad.price, ad.attributes)}</span>
           <span className="flex items-center gap-1 text-[11px] text-faint"><Clock />{timeAgo(ad.published_at ?? ad.created_at, lang)}</span>
         </div>
       </div>

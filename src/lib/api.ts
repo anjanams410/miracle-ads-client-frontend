@@ -12,12 +12,19 @@ export type Field = {
   max?: number;
   only_in?: string[];
   not_in?: string[];
+  /** Known values offered while typing (text fields). */
+  suggest?: string[];
+  /** Suggestions that depend on another field, e.g. models by make: { make: { Toyota: [...] } }. */
+  suggest_by?: Record<string, Record<string, string[]>>;
+  /** A second unit the form accepts; the value is stored in the base unit (value × factor). */
+  alt_unit?: { label: Label; base_label: Label; factor: number };
 };
-export type Subcategory = { slug: string; label: Label };
+export type Subcategory = { slug: string; label: Label; title_hint?: Label };
 export type Category = {
   slug: string;
   label: Label;
   price_label: Label;
+  title_hint?: Label;
   subcategories: Subcategory[];
   fields: Field[];
 };

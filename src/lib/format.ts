@@ -6,6 +6,14 @@ export function formatPrice(price: number | null): string {
   return "Rs " + price.toLocaleString("en-LK");
 }
 
+/** Price, or a salary range when a job ad has "salary up to" (attribute salary_max). */
+export function formatPriceRange(price: number | null, attributes?: Record<string, unknown>): string {
+  const upTo = attributes?.salary_max;
+  if (typeof upTo !== "number" || upTo === price) return formatPrice(price);
+  if (price === null || price === undefined) return "≤ " + formatPrice(upTo);
+  return `${formatPrice(price)} – ${upTo.toLocaleString("en-LK")}`;
+}
+
 export function timeAgo(iso: string | null, lang: Lang): string {
   if (!iso) return "";
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);

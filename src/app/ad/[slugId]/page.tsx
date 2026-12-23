@@ -11,7 +11,8 @@ import { ShareButton } from "@/components/share-buttons";
 import { BackButton } from "@/components/ui";
 import { api, ApiError, getCategories, getDistricts, type Listing, type ListingCard as Card } from "@/lib/api";
 import { cityName } from "@/lib/cities";
-import { adUrl, districtName, formatPrice, idFromSlug, subName, timeAgo } from "@/lib/format";
+import { adUrl, districtName, formatPriceRange, idFromSlug, subName, timeAgo } from "@/lib/format";
+import { isoToDmy } from "@/lib/validation";
 import { pick, type Dict } from "@/lib/i18n";
 import { DEFAULT_OG_IMAGE, OG_SIZE, PUBLIC_API_URL, SITE_URL, landingUrl } from "@/lib/seo";
 import { getDict } from "@/lib/server";
@@ -23,7 +24,9 @@ const SIMILAR_COUNT = 6;
 const SIMILAR_REVALIDATE_S = 300;
 const OG_DESCRIPTION_CHARS = 160;
 /** Numbers shown as typed: "2016", not "2,016". */
-const PLAIN_NUMBER_FIELDS = new Set(["year"]);
+const PLAIN_NUMBER_FIELDS = new Set(["year", "reg_year"]);
+/** Shown with the price ("Rs 60,000 – 70,000"), not again in the details list. */
+const PRICE_FIELDS = new Set(["salary_max"]);
 
 const load = cache(async (slugId: string): Promise<Listing | null> => {
   const id = idFromSlug(slugId);
@@ -42,7 +45,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const description = ad.description.slice(0, OG_DESCRIPTION_CHARS);
   // WhatsApp/Facebook previews: price first, it is what people look at. The picture is a 1200x630 JPEG made
   // by the API from the cover photo (WhatsApp does not reliably show the WebP originals).
-  const preview = [formatPrice(ad.price), description].filter(Boolean).join(" · ");
+  const preview = [formatPriceRange(ad.price, ad.attributes), description].filter(Boolean).join(" · ");
   const image = ad.images.length
     ? { url: `${PUBLIC_API_URL}/listings/${ad.id}/share.jpg`, ...OG_SIZE, alt: ad.title }
     : { ...DEFAULT_OG_IMAGE, alt: SITE_NAME };
@@ -69,7 +72,8 @@ function jobJsonLd(ad: Listing, district: string) {
       "@type": "Place",
       address: { "@type": "PostalAddress", addressLocality: ad.city || district, addressRegion: district, addressCountry: "LK" },
     },
-    ...(ad.price ? { baseSalary: { "@type": "MonetaryAmount", currency: "LKR", value: { "@type": "QuantitativeValue", value: ad.price, unitText: "MONTH" } } } : {}),
+    ...(ad.price ? { baseSalary: { "@type": "MonetaryAmount", currency: "LKR", value: { "@type": "QuantitativeValue", ...(typeof ad.attributes.salary_max === "number"
+      ? { minValue: ad.price, maxValue: ad.attributes.salary_max } : { value: ad.price }), unitText: "MONTH" } } } : {}),
   };
 }
 
@@ -96,7 +100,7 @@ export default async function AdPage({ params }: { params: Params }) {
   const cat = categories.find((c) => c.slug === ad.category)!;
   const district = districtName(districts, ad.district, lang);
   const city = cityName(ad.district, ad.city, lang);
-  const fields = cat.fields.filter((f) => ad.attributes[f.key] !== undefined && ad.attributes[f.key] !== "");
+  const fields = cat.fields.filter((f) => !PRICE_FIELDS.has(f.key) && ad.attributes[f.key] !== undefined && ad.attributes[f.key] !== "");
 
   return (
     <article className="space-y-4">
@@ -129,7 +133,7 @@ export default async function AdPage({ params }: { params: Params }) {
         <div className="space-y-5">
           <Gallery images={ad.images} title={ad.title} />
           <p className="text-3xl font-bold text-price">
-            {formatPrice(ad.price)}
+            {formatPriceRange(ad.price, ad.attributes)}
             {ad.price_negotiable && <span className="ml-2 text-sm font-normal text-faint">{t.negotiable}</span>}
           </p>
 
@@ -140,6 +144,7 @@ export default async function AdPage({ params }: { params: Params }) {
                 {fields.map((f) => {
                   const v = ad.attributes[f.key];
                   const shown = f.type === "select" ? pick(f.options?.find((o) => o.value === v)?.label, lang)
+                    : f.type === "date" ? isoToDmy(String(v))
                     : typeof v === "number" && !PLAIN_NUMBER_FIELDS.has(f.key) ? v.toLocaleString("en-LK") : String(v);
                   return (
                     <div key={f.key}>

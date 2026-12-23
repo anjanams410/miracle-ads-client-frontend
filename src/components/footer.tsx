@@ -4,6 +4,7 @@ import type { Dict, Lang } from "@/lib/i18n";
 import { pick } from "@/lib/i18n";
 import { landingUrl } from "@/lib/seo";
 import type { NavCategory } from "./header";
+import { FooterCta } from "./footer-cta";
 import { ChevronRight, Mail, Phone, Plus, Shield } from "./icons";
 
 const PHONE = process.env.NEXT_PUBLIC_CONTACT_PHONE;
@@ -14,7 +15,7 @@ export function Footer({ siteName, categories, lang, t }: { siteName: string; ca
   const link = "inline-flex items-center gap-1 text-sm text-white/75 transition hover:text-white";
   return (
     <footer className="mt-16 bg-chrome text-white">
-      {/* call to action */}
+      <FooterCta>
       <div className="bg-cta-soft text-ink">
         <div className="mx-auto flex max-w-6xl flex-col items-start gap-4 px-4 py-8 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -26,6 +27,7 @@ export function Footer({ siteName, categories, lang, t }: { siteName: string; ca
           </Link>
         </div>
       </div>
+      </FooterCta>
 
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
