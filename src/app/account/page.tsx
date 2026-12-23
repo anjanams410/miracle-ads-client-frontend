@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useLang } from "@/components/providers";
 import { Check, Lock, Mail, Smartphone, Trash, User as UserIcon } from "@/components/icons";
 import { FormMessage, PageHeader, SectionCard } from "@/components/page-ui";
-import { PasswordInput, PhoneInput } from "@/components/ui";
+import { OtpField, PasswordInput, PhoneInput, RESEND_SECONDS, isOtp, useCountdown } from "@/components/ui";
 import { api, type User } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { normalizePhone } from "@/lib/validation";
@@ -20,6 +20,8 @@ export default function AccountPage() {
   const [ph, setPh] = useState({ phone: "", otp: "" });
   const [codeSent, setCodeSent] = useState(false);
   const [phoneErrors, setPhoneErrors] = useState(false);
+  const [cooldown, startCooldown] = useCountdown();
+  const [sending, setSending] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string; where: string } | null>(null);
 
   useEffect(() => {
@@ -27,13 +29,27 @@ export default function AccountPage() {
     if (user) { setName(user.name); setEm((v) => ({ ...v, email: user.email ?? "" })); }
   }, [ready, user, router]);
 
-  async function run(where: string, fn: () => Promise<void>) {
+  /** Run a form action and show its result. Return null from `fn` when a "Saved" line would be wrong. */
+  async function run(where: string, fn: () => Promise<void | null>) {
     setMsg(null);
     try {
-      await fn();
-      setMsg({ ok: true, text: t.saved, where });
+      if ((await fn()) !== null) setMsg({ ok: true, text: t.saved, where });
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message, where });
+    }
+  }
+
+  /** Ask the API to SMS a code; the OtpField then says where it went. */
+  async function sendPhoneCode(phone: string) {
+    setSending(true);
+    try {
+      await api("/auth/otp", { method: "POST", token, body: JSON.stringify({ phone, purpose: "verify" }) });
+      setCodeSent(true);
+      setPhoneErrors(false); // a fresh, empty code box: no error until they try to verify
+      setPh((v) => ({ ...v, otp: "" }));
+      startCooldown(RESEND_SECONDS);
+    } finally {
+      setSending(false);
     }
   }
 
@@ -42,7 +58,7 @@ export default function AccountPage() {
   const lbl = "block text-sm font-medium";
   const note = (where: string) => msg?.where === where && <FormMessage ok={msg.ok}>{msg.text}</FormMessage>;
   const phoneText = user.phone ? "0" + user.phone.replace(/^\+94/, "") : t.notAdded;
-  const submit = (where: string, fn: () => Promise<void>) => (e: React.FormEvent) => { e.preventDefault(); run(where, fn); };
+  const submit = (where: string, fn: () => Promise<void | null>) => (e: React.FormEvent) => { e.preventDefault(); run(where, fn); };
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -80,19 +96,17 @@ export default function AccountPage() {
         <div className="min-w-0 space-y-5">
           {!user.phone_verified && (
             <SectionCard icon={<Smartphone />} title={t.verifyPhone} description={t.verifyPhoneHelp}
-              formProps={{ id: "phone", onSubmit: submit("phone", async () => {
-                if (!codeSent) {
-                  const phone = normalizePhone(ph.phone);
-                  if (!phone) { setPhoneErrors(true); throw new Error(t.phoneInvalid); }
-                  await api("/auth/otp", { method: "POST", body: JSON.stringify({ phone, purpose: "verify" }) });
-                  setCodeSent(true);
-                  return;
-                }
-                const u = await api<User>("/auth/verify-phone", { method: "POST", token, body: JSON.stringify({ ...ph, phone: normalizePhone(ph.phone) }) });
+              formProps={{ id: "phone", noValidate: true, onSubmit: submit("phone", async () => {
+                setPhoneErrors(true);
+                const phone = normalizePhone(ph.phone);
+                if (!phone) throw new Error(t.phoneInvalid);
+                if (!codeSent) { await sendPhoneCode(phone); return null; }
+                if (!isOtp(ph.otp)) return null; // the code box shows the error next to the field
+                const u = await api<User>("/auth/verify-phone", { method: "POST", token, body: JSON.stringify({ phone, otp: ph.otp }) });
                 setSession(token, u);
                 setCodeSent(false);
               }) }}
-              footer={<><button className="btn-primary" onClick={() => setPhoneErrors(true)}>{codeSent ? t.verify : t.sendCode}</button>{note("phone")}</>}>
+              footer={<><button className="btn-primary" disabled={sending}>{codeSent ? t.verify : t.sendCode}</button>{note("phone")}</>}>
               <label className={lbl}>{t.phone}
                 <span className="mt-1 block">
                   <PhoneInput id="verify-phone" required value={ph.phone} disabled={codeSent} showError={phoneErrors}
@@ -100,11 +114,14 @@ export default function AccountPage() {
                 </span>
               </label>
               {codeSent && (
-                <label className={lbl}>{t.smsCode}
-                  <input className={`${input} text-center text-lg tracking-[0.5em]`} required inputMode="numeric" maxLength={6}
-                         autoComplete="one-time-code" value={ph.otp}
-                         onChange={(e) => setPh({ ...ph, otp: e.target.value.replace(/\D/g, "").slice(0, 6) })} />
-                </label>
+                <OtpField id="verify-otp" phone={ph.phone} value={ph.otp} onChange={(otp) => setPh({ ...ph, otp })}
+                          cooldown={cooldown} busy={sending} showError={phoneErrors}
+                          onChangeNumber={() => { setCodeSent(false); setPh({ phone: ph.phone, otp: "" }); setMsg(null); }}
+                          onResend={() => run("phone", async () => {
+                            const phone = normalizePhone(ph.phone);
+                            if (phone) await sendPhoneCode(phone);
+                            return null;
+                          })} />
               )}
             </SectionCard>
           )}

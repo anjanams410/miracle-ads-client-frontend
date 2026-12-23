@@ -3,7 +3,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { citiesFor, isKnownCity } from "@/lib/cities";
 import { pick } from "@/lib/i18n";
-import { isValidPhone, sanitizePhoneInput } from "@/lib/validation";
+import { isValidPhone, normalizePhone, sanitizePhoneInput } from "@/lib/validation";
 import { ChevronLeft, Eye, EyeOff, Lock, SearchIcon, Smartphone, XIcon } from "./icons";
 import { useLang } from "./providers";
 
@@ -159,6 +159,82 @@ export function PasswordStrength({ value }: { value: string }) {
         {[1, 2, 3].map((n) => <span key={n} className={`h-1.5 flex-1 rounded-full ${n <= score ? color : "bg-muted"}`} />)}
       </div>
       <p className="mt-1 text-xs text-faint">{label} · {t.pwHint}</p>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- SMS code */
+
+/** Seconds before "send the code again" unlocks. The API also limits codes to 3 per number per hour. */
+export const RESEND_SECONDS = 60;
+export const OTP_LENGTH = 6;
+export const isOtp = (v: string) => new RegExp(`^\\d{${OTP_LENGTH}}$`).test(v);
+
+/** A countdown in seconds (0 = done). `start(n)` restarts it. */
+export function useCountdown(): [number, (seconds: number) => void] {
+  const [left, setLeft] = useState(0);
+  useEffect(() => {
+    if (left <= 0) return;
+    const id = setTimeout(() => setLeft(left - 1), 1000);
+    return () => clearTimeout(id);
+  }, [left]);
+  return [left, setLeft];
+}
+
+/**
+ * Six digit boxes. Under them sits ONE real, transparent input: typing, paste, phone SMS autofill
+ * (autocomplete="one-time-code") and screen readers all work as with a normal field.
+ */
+function CodeBoxes({ id, value, onChange, invalid, describedBy }: {
+  id: string; value: string; onChange: (v: string) => void; invalid: boolean; describedBy: string;
+}) {
+  const [focused, setFocused] = useState(false);
+  const active = Math.min(value.length, OTP_LENGTH - 1);
+  return (
+    <span className="relative mt-1 flex justify-between gap-2 sm:justify-start">
+      {Array.from({ length: OTP_LENGTH }, (_, i) => (
+        <span key={i} aria-hidden
+              className={`flex h-12 w-11 items-center justify-center rounded-lg border bg-surface text-xl font-semibold shadow-sm transition sm:h-14 sm:w-12 ${
+                invalid ? "border-danger" : focused && i === active ? "border-brand-2 ring-2 ring-brand-2/30" : value[i] ? "border-brand-2/60" : "border-line"}`}>
+          {value[i] ?? (focused && i === active ? <span className="h-6 w-px animate-pulse bg-ink" /> : "")}
+        </span>
+      ))}
+      {/* no required/pattern: the browser bubble would point at an invisible box; the form checks isOtp() */}
+      <input id={id} inputMode="numeric" autoComplete="one-time-code" maxLength={OTP_LENGTH} value={value} autoFocus
+             aria-invalid={invalid || undefined} aria-describedby={describedBy}
+             onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+             onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, OTP_LENGTH))}
+             className="absolute inset-0 h-full w-full cursor-text bg-transparent text-transparent caret-transparent opacity-0 outline-none" />
+    </span>
+  );
+}
+
+/** Shown after an SMS code was sent: where it went, the code box, "change number" and "send again". */
+export function OtpField({ phone, value, onChange, onResend, onChangeNumber, cooldown, busy = false, showError = false, id = "otp" }: {
+  phone: string; value: string; onChange: (v: string) => void; onResend: () => void; onChangeNumber: () => void;
+  cooldown: number; busy?: boolean; showError?: boolean; id?: string;
+}) {
+  const { t } = useLang();
+  const shown = (normalizePhone(phone) ?? phone).replace(/^(\d{3})(\d{3})(\d{4})$/, "$1 $2 $3");
+  const invalid = showError && !isOtp(value);
+  return (
+    <div className="space-y-3">
+      <p role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-brand-soft p-3 text-sm">
+        <span>{t.codeSentTo} <b className="whitespace-nowrap">{shown}</b></span>
+        <button type="button" onClick={onChangeNumber} className="font-medium text-link hover:underline">{t.changeNumber}</button>
+      </p>
+      <label className="block" htmlFor={id}>
+        <span className="label">{t.smsCode}</span>
+        <CodeBoxes id={id} value={value} onChange={onChange} invalid={invalid} describedBy={invalid ? `${id}-err` : `${id}-help`} />
+      </label>
+      {invalid && <p id={`${id}-err`} role="alert" className="text-sm text-danger">{t.codeSixDigits}</p>}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p id={`${id}-help`} className="text-xs text-faint">{t.codeHelp}</p>
+        <button type="button" disabled={cooldown > 0 || busy} onClick={onResend}
+                className="shrink-0 text-sm font-medium text-link hover:underline disabled:text-faint disabled:no-underline">
+          {cooldown > 0 ? `${t.resend} (${cooldown})` : t.resend}
+        </button>
+      </div>
     </div>
   );
 }

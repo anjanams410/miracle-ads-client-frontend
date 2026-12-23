@@ -6,6 +6,7 @@ import { Providers } from "@/components/providers";
 import { NavTracker } from "@/components/ui";
 import { getCategories } from "@/lib/api";
 import { getDict } from "@/lib/server";
+import { DEFAULT_OG_IMAGE } from "@/lib/seo";
 import "./globals.css";
 
 const sinhala = Noto_Sans_Sinhala({ subsets: ["sinhala"], weight: ["400", "500", "600", "700"], display: "swap", variable: "--font-si" });
@@ -17,6 +18,9 @@ export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
   title: { default: `${SITE} – Jobs, Vehicles & Property in Sri Lanka`, template: `%s | ${SITE}` },
   description: "Find jobs, buy and sell vehicles, land, houses and apartments across Sri Lanka.",
+  // link previews for every page that has no picture of its own (ad pages set their own)
+  openGraph: { type: "website", siteName: SITE, images: [{ ...DEFAULT_OG_IMAGE, alt: SITE }] },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {

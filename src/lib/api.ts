@@ -50,6 +50,7 @@ export type Listing = Omit<ListingCard, "thumb_url"> & {
   seller: { id: number; name: string; member_since: string };
 };
 export type Page = { items: ListingCard[]; total: number; page: number; page_size: number };
+export type SellerProfile = { id: number; name: string; member_since: string; live_ads: number; listings: Page };
 export type MyPayment = {
   id: number; listing_id: number; listing_title: string; package_name: string; package_kind: string; package_days: number;
   amount_lkr: number; method: string; reference: string | null; status: "pending" | "confirmed" | "rejected";

@@ -8,7 +8,7 @@ import { useAuth } from "@/lib/auth";
 import { normalizePhone } from "@/lib/validation";
 import { useLang } from "./providers";
 import { Check, Mail, Smartphone, User as UserIcon } from "./icons";
-import { BackButton, PasswordInput, PasswordStrength, PhoneInput } from "./ui";
+import { BackButton, OtpField, PasswordInput, PasswordStrength, PhoneInput, RESEND_SECONDS, isOtp, useCountdown } from "./ui";
 import { AuthArt } from "./illustrations";
 
 type Mode = "login" | "register" | "forgot";
@@ -30,7 +30,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const [linkSent, setLinkSent] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "", email: "", password: "", otp: "", accept_terms: false });
   const [codeSent, setCodeSent] = useState(false);
-  const [cooldown, setCooldown] = useState(0);
+  const [cooldown, startCooldown] = useCountdown();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
@@ -39,12 +39,6 @@ export function AuthForm({ mode }: { mode: Mode }) {
   useEffect(() => {
     if (ready && user && !busy) router.replace(next);
   }, [ready, user, busy, next, router]);
-
-  useEffect(() => {
-    if (cooldown <= 0) return;
-    const id = setTimeout(() => setCooldown(cooldown - 1), 1000);
-    return () => clearTimeout(id);
-  }, [cooldown]);
 
   const byEmail = method === "email";
   const needsCode = mode !== "login" && !byEmail;
@@ -59,7 +53,8 @@ export function AuthForm({ mode }: { mode: Mode }) {
     try {
       await api("/auth/otp", { method: "POST", body: JSON.stringify({ phone, purpose: mode === "forgot" ? "reset" : "register" }) });
       setCodeSent(true);
-      setCooldown(60);
+      setShowErrors(false); // empty code box: no error until they try to continue
+      startCooldown(RESEND_SECONDS);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -72,6 +67,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
     const phone = byEmail ? null : normalizePhone(form.phone);
     if (!byEmail && !phone) { setShowErrors(true); return; }
     if (needsCode && !codeSent) return sendCode(phone!);
+    if (needsCode && !isOtp(form.otp)) { setShowErrors(true); return; }
     setBusy(true); setError("");
 
     if (mode === "forgot" && byEmail) {
@@ -192,27 +188,14 @@ export function AuthForm({ mode }: { mode: Mode }) {
               <span className="label">{t.phone}</span>
               <PhoneInput id="auth-phone" icon required value={form.phone} disabled={codeSent} showError={showErrors}
                           onChange={(phone) => setForm({ ...form, phone })} />
-              {codeSent && (
-                <button type="button" onClick={() => { setCodeSent(false); setForm({ ...form, otp: "" }); }}
-                        className="mt-1.5 text-xs font-medium text-link hover:underline">{t.edit}</button>
-              )}
             </label>
           )}
 
           {needsCode && codeSent && (
-            <>
-              <p role="status" className="rounded-lg bg-brand-soft p-3 text-sm">{t.codeSent}</p>
-              <label className="block">
-                <span className="label">{t.smsCode}</span>
-                <input className="field text-center text-xl font-semibold tracking-[0.5em]" required inputMode="numeric"
-                       autoComplete="one-time-code" maxLength={6} value={form.otp} autoFocus pattern="\d{6}" placeholder="••••••"
-                       onChange={(e) => setForm({ ...form, otp: e.target.value.replace(/\D/g, "").slice(0, 6) })} />
-              </label>
-              <button type="button" disabled={cooldown > 0 || busy} onClick={() => { const p = normalizePhone(form.phone); if (p) sendCode(p); }}
-                      className="text-sm font-medium text-link disabled:text-faint">
-                {cooldown > 0 ? `${t.resend} (${cooldown})` : t.resend}
-              </button>
-            </>
+            <OtpField id="auth-otp" phone={form.phone} value={form.otp} onChange={(otp) => setForm({ ...form, otp })}
+                      cooldown={cooldown} busy={busy} showError={showErrors}
+                      onChangeNumber={() => { setCodeSent(false); setForm({ ...form, otp: "" }); }}
+                      onResend={() => { const p = normalizePhone(form.phone); if (p) sendCode(p); }} />
           )}
 
           {mode === "register" && showRest && (

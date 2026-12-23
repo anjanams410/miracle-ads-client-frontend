@@ -3,17 +3,26 @@ import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { cache } from "react";
 import { ContactBox, Gallery, ReportButton } from "@/components/ad-widgets";
-import { ChevronRight, Clock, Eye, MapPin, Shield } from "@/components/icons";
+import { ChevronRight, Clock, Eye, MapPin, Shield, User } from "@/components/icons";
+import { ListingCard } from "@/components/listing-card";
 import { SaveButton } from "@/components/save-button";
+import { ShareButton } from "@/components/share-buttons";
 import { BackButton } from "@/components/ui";
-import { api, ApiError, getCategories, getDistricts, type Listing } from "@/lib/api";
+import { api, ApiError, getCategories, getDistricts, type Listing, type ListingCard as Card } from "@/lib/api";
 import { cityName } from "@/lib/cities";
 import { adUrl, districtName, formatPrice, idFromSlug, subName, timeAgo } from "@/lib/format";
 import { pick, type Dict } from "@/lib/i18n";
-import { landingUrl } from "@/lib/seo";
+import { DEFAULT_OG_IMAGE, OG_SIZE, PUBLIC_API_URL, SITE_URL, landingUrl } from "@/lib/seo";
 import { getDict } from "@/lib/server";
 
 type Params = Promise<{ slugId: string }>;
+
+const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME || "Miracle Ads";
+const SIMILAR_COUNT = 6;
+const SIMILAR_REVALIDATE_S = 300;
+const OG_DESCRIPTION_CHARS = 160;
+/** Numbers shown as typed: "2016", not "2,016". */
+const PLAIN_NUMBER_FIELDS = new Set(["year"]);
 
 const load = cache(async (slugId: string): Promise<Listing | null> => {
   const id = idFromSlug(slugId);
@@ -29,11 +38,19 @@ const load = cache(async (slugId: string): Promise<Listing | null> => {
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const ad = await load((await params).slugId);
   if (!ad) return { title: "Ad not found" };
+  const description = ad.description.slice(0, OG_DESCRIPTION_CHARS);
+  // WhatsApp/Facebook previews: price first, it is what people look at. The picture is a 1200x630 JPEG made
+  // by the API from the cover photo (WhatsApp does not reliably show the WebP originals).
+  const preview = [formatPrice(ad.price), description].filter(Boolean).join(" · ");
+  const image = ad.images.length
+    ? { url: `${PUBLIC_API_URL}/listings/${ad.id}/share.jpg`, ...OG_SIZE, alt: ad.title }
+    : { ...DEFAULT_OG_IMAGE, alt: SITE_NAME };
   return {
     title: ad.title,
-    description: ad.description.slice(0, 160),
+    description,
     alternates: { canonical: adUrl(ad) },
-    openGraph: { title: ad.title, description: ad.description.slice(0, 160), images: ad.images.slice(0, 1).map((i) => i.url) },
+    openGraph: { type: "website", siteName: SITE_NAME, url: adUrl(ad), title: ad.title, description: preview, images: [image] },
+    twitter: { card: "summary_large_image", title: ad.title, description: preview, images: [image.url] },
   };
 }
 
@@ -70,7 +87,11 @@ export default async function AdPage({ params }: { params: Params }) {
   if (slugId !== `${ad.slug}-${ad.id}`) permanentRedirect(adUrl(ad));
 
   const { lang, t } = await getDict();
-  const [categories, districts] = await Promise.all([getCategories(), getDistricts()]);
+  const [categories, districts, similar] = await Promise.all([
+    getCategories(), getDistricts(),
+    // a failure here must not break the ad page: the section is simply left out
+    api<Card[]>(`/listings/${ad.id}/similar?limit=${SIMILAR_COUNT}`, { next: { revalidate: SIMILAR_REVALIDATE_S } }).catch(() => []),
+  ]);
   const cat = categories.find((c) => c.slug === ad.category)!;
   const district = districtName(districts, ad.district, lang);
   const city = cityName(ad.district, ad.city, lang);
@@ -118,7 +139,7 @@ export default async function AdPage({ params }: { params: Params }) {
                 {fields.map((f) => {
                   const v = ad.attributes[f.key];
                   const shown = f.type === "select" ? pick(f.options?.find((o) => o.value === v)?.label, lang)
-                    : typeof v === "number" ? v.toLocaleString("en-LK") : String(v);
+                    : typeof v === "number" && !PLAIN_NUMBER_FIELDS.has(f.key) ? v.toLocaleString("en-LK") : String(v);
                   return (
                     <div key={f.key}>
                       <dt className="text-xs text-faint">{pick(f.label, lang)}</dt>
@@ -139,10 +160,21 @@ export default async function AdPage({ params }: { params: Params }) {
         <aside className="space-y-3 md:sticky md:top-20 md:self-start">
           <div className="card p-5">
             <p className="text-xs text-faint">{t.forSaleBy}</p>
-            <p className="font-semibold">{ad.seller.name}</p>
-            <p className="mb-3 text-xs text-faint">{t.memberSince} {new Date(ad.seller.member_since).getFullYear()}</p>
+            <Link href={`/seller/${ad.seller.id}`} className="mt-1 flex items-center gap-3 rounded-lg hover:text-link">
+              <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-soft text-lg text-brand dark:text-link">
+                <User />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate font-semibold">{ad.seller.name}</span>
+                <span className="block text-xs text-faint">{t.memberSince} {new Date(ad.seller.member_since).getFullYear()}</span>
+              </span>
+            </Link>
+            <Link href={`/seller/${ad.seller.id}`} className="mb-3 mt-2 inline-flex items-center gap-0.5 text-sm font-medium text-link hover:underline">
+              {t.viewSellerAds}<ChevronRight />
+            </Link>
             {ad.status !== "sold" && <ContactBox phone={ad.contact_phone} title={ad.title} />}
             <SaveButton id={ad.id} variant="full" className="mt-2 block" />
+            {ad.status !== "sold" && <div className="mt-2"><ShareButton url={`${SITE_URL}${adUrl(ad)}`} title={ad.title} /></div>}
           </div>
           <div className="rounded-xl border border-brand-2/20 bg-brand-soft p-4 text-sm">
             <p className="mb-1 flex items-center gap-1.5 font-semibold text-ink"><Shield className="text-base text-brand-2" />{t.safetyTitle}</p>
@@ -151,6 +183,23 @@ export default async function AdPage({ params }: { params: Params }) {
           <ReportButton id={ad.id} />
         </aside>
       </div>
+
+      {similar.length > 0 && (
+        <section aria-labelledby="similar" className="pt-4">
+          <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 id="similar" className="text-xl font-bold">{t.similarAds}</h2>
+              <p className="text-sm text-faint">{t.similarHelp}</p>
+            </div>
+            <Link href={landingUrl(ad.category, ad.subcategory)} className="inline-flex items-center gap-0.5 text-sm font-medium text-link hover:underline">
+              {t.seeAll}<ChevronRight />
+            </Link>
+          </div>
+          <div className="grid gap-3 md:grid-cols-2">
+            {similar.map((x) => <ListingCard key={x.id} ad={x} categories={categories} districts={districts} lang={lang} t={t} />)}
+          </div>
+        </section>
+      )}
     </article>
   );
 }

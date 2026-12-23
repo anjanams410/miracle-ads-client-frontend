@@ -75,3 +75,11 @@ export function flat(sp: Record<string, string | string[] | undefined>): Record<
   }
   return out;
 }
+
+/** Public origin of the website (for share links and Open Graph URLs). */
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
+/** Public origin of the API as browsers and link-preview bots reach it (never the internal Docker address). */
+export const PUBLIC_API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
+/** Size of the Open Graph images (API share.jpg and /og-default.jpg). */
+export const OG_SIZE = { width: 1200, height: 630 } as const;
+export const DEFAULT_OG_IMAGE = { url: "/og-default.jpg", ...OG_SIZE };

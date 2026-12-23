@@ -253,6 +253,14 @@ const en = {
   photoTips: "Tip: bright, clear photos from several angles get far more replies. The first photo is the cover.",
   moveLeft: "Move left",
   moveRight: "Move right",
+  shareTitle: "Share this ad", shareFacebook: "Facebook", copyLink: "Copy link", linkCopied: "Link copied",
+  shareText: "Have a look at this ad on Miracle Ads:", shareVia: "Share via", shareEmail: "Email", shareTelegram: "Telegram",
+  similarAds: "Similar ads", similarHelp: "More ads like this one", seeAll: "See all",
+  sellerAds: "Ads by this seller", sellerProfile: "Seller profile", liveAdsCount: "live ads",
+  viewSellerAds: "See all ads by this seller", sellerHelp: "Every ad from this seller that is live right now.",
+  codeSentTo: "We sent a 6-digit code by SMS to", changeNumber: "Change number",
+  codeSixDigits: "Enter the 6-digit code from the SMS.",
+  codeHelp: "No SMS yet? It can take a minute. Check that the number is right, then send the code again.",
 };
 
 const si: typeof en = {
@@ -506,6 +514,15 @@ const si: typeof en = {
   photoTips: "ඉඟිය: කෝණ කිහිපයකින් ගත් පැහැදිලි ඡායාරූප වැඩි ප්‍රතිචාර ගෙන එයි. පළමු ඡායාරූපය කවරය වේ.",
   moveLeft: "වමට ගෙන යන්න",
   moveRight: "දකුණට ගෙන යන්න",
+  shareTitle: "මෙම දැන්වීම බෙදාගන්න", shareFacebook: "Facebook", copyLink: "ලින්ක් පිටපත්",
+  linkCopied: "පිටපත් විය", shareText: "Miracle Ads හි මෙම දැන්වීම බලන්න:", shareVia: "බෙදාගන්න:", shareEmail: "ඊමේල්", shareTelegram: "Telegram",
+  similarAds: "සමාන දැන්වීම්", similarHelp: "මෙවැනිම තවත් දැන්වීම්", seeAll: "සියල්ල බලන්න",
+  sellerAds: "මෙම විකුණුම්කරුගේ දැන්වීම්", sellerProfile: "විකුණුම්කරුගේ පැතිකඩ",
+  liveAdsCount: "සක්‍රිය දැන්වීම්", viewSellerAds: "මෙම විකුණුම්කරුගේ සියලු දැන්වීම් බලන්න",
+  sellerHelp: "මෙම විකුණුම්කරුගේ දැනට පළ වී ඇති සියලු දැන්වීම්.",
+  codeSentTo: "අංක 6ක කේතයක් SMS මගින් යැව්වා:", changeNumber: "අංකය වෙනස් කරන්න",
+  codeSixDigits: "SMS එකේ ඇති අංක 6ක කේතය ඇතුළත් කරන්න.",
+  codeHelp: "තවම SMS එක ආවේ නැද්ද? විනාඩියක් පමණ ගත විය හැක. අංකය නිවැරදි දැයි බලා, කේතය නැවත යවන්න.",
 };
 
 export const dict = { en, si };
