@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
+import { BannerSlot } from "@/components/banner-slot";
 import { ChevronLeft, ChevronRight, Clock, List, User } from "@/components/icons";
 import { ListingCard } from "@/components/listing-card";
 import { BackButton } from "@/components/ui";
@@ -72,6 +73,8 @@ export default async function SellerPage({ params, searchParams }: { params: Par
           </div>
         </div>
       </section>
+
+      <BannerSlot slot="seller_top" lang={lang} t={t} />
 
       <section aria-labelledby="seller-ads">
         <h2 id="seller-ads" className="text-xl font-bold">{t.sellerAds}</h2>

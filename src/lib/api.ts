@@ -106,3 +106,19 @@ export const getCounts = () =>
   api<Record<string, { total: number; subcategories: Record<string, number> }>>("/meta/counts", {
     next: { revalidate: 60 },
   });
+
+export type BannerSlotName = "search_top" | "search_infeed" | "ad_sidebar" | "seller_top";
+export type Banner = {
+  id: number;
+  click_path: string;
+  alt: Label;
+  images: Partial<Record<"desktop" | "mobile" | "desktop_si" | "mobile_si", string>>;
+};
+
+/** One banner for a page slot, or null. Never breaks the page: any error just means "no banner". */
+export function getBanner(slot: BannerSlotName, category?: string, subcategory?: string): Promise<Banner | null> {
+  const q = new URLSearchParams({ slot });
+  if (category) q.set("category", category);
+  if (category && subcategory) q.set("subcategory", subcategory);
+  return api<Banner | null>(`/banners?${q}`, { next: { revalidate: 60 } }).catch(() => null);
+}

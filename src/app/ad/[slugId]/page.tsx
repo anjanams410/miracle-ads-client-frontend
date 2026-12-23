@@ -5,6 +5,7 @@ import { cache } from "react";
 import { ContactBox, Gallery, ReportButton } from "@/components/ad-widgets";
 import { ChevronRight, Clock, Eye, MapPin, Shield, User } from "@/components/icons";
 import { ListingCard } from "@/components/listing-card";
+import { BannerSlot } from "@/components/banner-slot";
 import { SaveButton } from "@/components/save-button";
 import { ShareButton } from "@/components/share-buttons";
 import { BackButton } from "@/components/ui";
@@ -176,6 +177,7 @@ export default async function AdPage({ params }: { params: Params }) {
             <SaveButton id={ad.id} variant="full" className="mt-2 block" />
             {ad.status !== "sold" && <div className="mt-2"><ShareButton url={`${SITE_URL}${adUrl(ad)}`} title={ad.title} /></div>}
           </div>
+          <BannerSlot slot="ad_sidebar" category={ad.category} subcategory={ad.subcategory} lang={lang} t={t} narrow />
           <div className="rounded-xl border border-brand-2/20 bg-brand-soft p-4 text-sm">
             <p className="mb-1 flex items-center gap-1.5 font-semibold text-ink"><Shield className="text-base text-brand-2" />{t.safetyTitle}</p>
             <p className="leading-relaxed text-faint">{safetyTip(ad.category, t)}</p>
