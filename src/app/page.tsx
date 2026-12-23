@@ -25,7 +25,9 @@ type SP = Promise<Record<string, string | string[] | undefined>>;
 function homeParams(raw: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {};
   for (const k of HOME_FILTERS) if (raw[k]) out[k] = raw[k];
-  if (out.page && !/^\d{1,4}$/.test(out.page)) delete out.page;
+  // the API rejects bad values (422), which would turn a mistyped link into an error page
+  if (out.page && !/^[1-9]\d{0,3}$/.test(out.page)) delete out.page;
+  if (out.sort && !["newest", "price_asc", "price_desc"].includes(out.sort)) delete out.sort;
   return out;
 }
 
