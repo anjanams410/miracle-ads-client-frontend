@@ -17,6 +17,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: ${apiOrigin}`,
   "font-src 'self' data:",
+  `media-src 'self' blob: ${apiOrigin}`, // ad videos (hls.js plays through blob:)
   `connect-src 'self' ${apiOrigin}`,
   "frame-ancestors 'none'",
   "base-uri 'self'",
