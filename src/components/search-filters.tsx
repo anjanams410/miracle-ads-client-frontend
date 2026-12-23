@@ -120,7 +120,11 @@ export function SearchFilters({ categories, districts, params }: {
         ) : (
           <div key={f.key}>
             <label className={lbl} htmlFor={fid(f.key)}>{pick(f.label, lang)}</label>
-            <input id={fid(f.key)} className="field" value={p[`a.${f.key}`] || ""} onChange={(e) => set(`a.${f.key}`, e.target.value)} />
+            <input id={fid(f.key)} className="field" value={p[`a.${f.key}`] || ""} autoComplete="off"
+                   list={f.suggest?.length ? fid(`${f.key}-list`) : undefined} onChange={(e) => set(`a.${f.key}`, e.target.value)} />
+            {f.suggest && f.suggest.length > 0 && (
+              <datalist id={fid(`${f.key}-list`)}>{f.suggest.map((s) => <option key={s} value={s} />)}</datalist>
+            )}
           </div>
         ),
       )}

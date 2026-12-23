@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api, type Category, type District, type Field, type Listing } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { pick } from "@/lib/i18n";
-import { isValidPhone, normalizePhone } from "@/lib/validation";
+import { dmyToIso, formatDmyInput, isValidPhone, isoToDmy, normalizePhone } from "@/lib/validation";
 import { Briefcase, Camera, Car, Check, ChevronLeft, ChevronRight, HomeIcon, MapPin, Phone, Plus, Star, XIcon } from "./icons";
 import { SuccessTick } from "./illustrations";
 import { SectionCard } from "./page-ui";
@@ -19,6 +19,20 @@ const CAT_ICON: Record<string, (p: React.SVGProps<SVGSVGElement>) => React.React
 const MAX_PHOTOS = 8;
 const DESC_MAX = 5000;
 const TITLE_MAX = 120;
+
+/** Placeholder while the post page loads, so a click on "Post your ad" shows something at once. */
+export function PostFormSkeleton() {
+  return (
+    <div className="space-y-4" aria-busy="true">
+      <div className="h-7 w-20 animate-pulse rounded-full bg-muted" />
+      <div className="card space-y-4 p-5">
+        <div className="h-7 w-48 animate-pulse rounded bg-muted" />
+        <div className="h-8 animate-pulse rounded bg-muted" />
+      </div>
+      {[0, 1, 2].map((i) => <div key={i} className="card h-48 animate-pulse bg-muted/60" />)}
+    </div>
+  );
+}
 
 /** 1 Category → 2 Details → 3 Photos, so people always know where they are. */
 function Stepper({ step, labels }: { step: number; labels: string[] }) {
@@ -60,6 +74,29 @@ function applies(f: Field, sub: string) {
   return true;
 }
 
+/** Shown next to the price input ("Salary" + "Salary up to"), not with the other details. */
+const PRICE_FIELDS = new Set(["salary_max"]);
+const TITLE_MIN = 5;
+const DESC_MIN = 20;
+type Errors = Record<string, string>;
+
+/** Suggestions for a text field: its own list, or the list picked by another field (models of the chosen make). */
+function suggestionsFor(f: Field, attrs: Record<string, string>): string[] {
+  if (f.suggest) return f.suggest;
+  for (const [parent, byValue] of Object.entries(f.suggest_by ?? {})) {
+    const chosen = (attrs[parent] ?? "").trim().toLowerCase();
+    const key = Object.keys(byValue).find((k) => k.toLowerCase() === chosen);
+    if (key) return byValue[key];
+  }
+  return [];
+}
+
+/** An int field's value in its stored unit, or NaN. Acres etc. are converted with alt_unit.factor. */
+function toStoredNumber(f: Field, raw: string, useAlt: boolean): number {
+  const n = Number(raw);
+  return useAlt && f.alt_unit ? Math.round(n * f.alt_unit.factor) : n;
+}
+
 export function PostForm({ categories, districts }: { categories: Category[]; districts: District[] }) {
   const { t, lang } = useLang();
   const { user, token, ready } = useAuth();
@@ -72,6 +109,8 @@ export function PostForm({ categories, districts }: { categories: Category[]; di
   const [busy, setBusy] = useState(false);
   const [office, setOffice] = useState<{ open_now: boolean; en: string; si: string } | null>(null);
   const [showErrors, setShowErrors] = useState(false);
+  const [errors, setErrors] = useState<Errors>({});
+  const [altUnit, setAltUnit] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     api<{ open_now: boolean; en: string; si: string }>("/meta/office-hours").then(setOffice).catch(() => {});
@@ -85,32 +124,80 @@ export function PostForm({ categories, districts }: { categories: Category[]; di
     if (!editId || !token) return;
     api<Listing>(`/listings/${editId}`, { token }).then((l) => {
       setAd(l);
+      const dateKeys = new Set(categories.find((c) => c.slug === l.category)?.fields
+        .filter((f) => f.type === "date").map((f) => f.key));
       setForm({
         category: l.category, subcategory: l.subcategory, title: l.title, description: l.description,
         price: l.price?.toString() ?? "", price_negotiable: l.price_negotiable, district: l.district,
         city: l.city ?? "", contact_phone: "0" + l.contact_phone.replace(/^\+94/, ""),
-        attributes: Object.fromEntries(Object.entries(l.attributes).map(([k, v]) => [k, String(v)])),
+        attributes: Object.fromEntries(Object.entries(l.attributes)
+          .map(([k, v]) => [k, dateKeys.has(k) ? isoToDmy(String(v)) : String(v)])),
       });
       setStep(2);
     }).catch((e) => setError(e.message));
-  }, [editId, token]);
+  }, [editId, token, categories]);
 
   const cat = categories.find((c) => c.slug === form.category);
   const fields = useMemo(() => (cat ? cat.fields.filter((f) => applies(f, form.subcategory)) : []), [cat, form.subcategory]);
 
+  /** Same rules as the backend (catalog.validate_attributes, listings._validate), shown next to each field. */
+  function validate(): Errors {
+    const errs: Errors = {};
+    const title = form.title.trim();
+    if (title.length < TITLE_MIN) errs.title = title ? t.errMinChars.replace("{n}", String(TITLE_MIN)) : t.errRequired;
+    for (const f of fields) {
+      const v = (form.attributes[f.key] ?? "").trim();
+      if (!v) {
+        if (f.required) errs[f.key] = t.errRequired;
+        continue;
+      }
+      if (f.type === "int") {
+        const n = toStoredNumber(f, v, !!altUnit[f.key]);
+        const min = f.min ?? 0;
+        const max = f.max ?? Number.MAX_SAFE_INTEGER;
+        if (!Number.isFinite(n) || n < min || n > max) {
+          errs[f.key] = t.errRange.replace("{min}", String(min)).replace("{max}", max.toLocaleString("en-LK"));
+        }
+      } else if (f.type === "date" && !dmyToIso(v)) {
+        errs[f.key] = t.errDate;
+      }
+    }
+    const year = Number(form.attributes.year);
+    const regYear = Number(form.attributes.reg_year);
+    if (!errs.reg_year && year && regYear && regYear < year) errs.reg_year = t.errRegYear;
+    const salaryMax = Number(form.attributes.salary_max);
+    if (!errs.salary_max && form.price && salaryMax && salaryMax < Number(form.price)) errs.salary_max = t.errSalaryMax;
+    const description = form.description.trim();
+    if (description.length < DESC_MIN) {
+      errs.description = description ? t.errMinChars.replace("{n}", String(DESC_MIN)) : t.errRequired;
+    }
+    if (!form.district) errs.district = t.errRequired;
+    if (form.contact_phone && !isValidPhone(form.contact_phone)) errs.contact_phone = "invalid";
+    return errs;
+  }
+
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (form.contact_phone && !isValidPhone(form.contact_phone)) {
-      setShowErrors(true);
-      document.getElementById("contact-phone")?.focus();
+    const errs = validate();
+    setErrors(errs);
+    setShowErrors(true);
+    if (Object.keys(errs).length > 0) {
+      // Wait for the error text to render, then bring the first bad field into view (clear of the sticky header).
+      requestAnimationFrame(() => {
+        const first = document.querySelector<HTMLElement>('form [aria-invalid="true"]');
+        first?.scrollIntoView({ block: "center", behavior: "smooth" });
+        first?.focus({ preventScroll: true });
+      });
       return;
     }
     setBusy(true);
     setError("");
     const attributes: Record<string, string | number> = {};
     for (const f of fields) {
-      const v = form.attributes[f.key];
-      if (v !== undefined && v !== "") attributes[f.key] = f.type === "int" ? Number(v) : v;
+      const v = (form.attributes[f.key] ?? "").trim();
+      if (!v) continue;
+      attributes[f.key] = f.type === "int" ? toStoredNumber(f, v, !!altUnit[f.key])
+        : f.type === "date" ? (dmyToIso(v) as string) : v;
     }
     const body = {
       category: form.category, subcategory: form.subcategory, title: form.title, description: form.description,
@@ -169,9 +256,32 @@ export function PostForm({ categories, districts }: { categories: Category[]; di
   }
 
   const input = "field mt-1";
-  const setAttr = (k: string, v: string) => setForm({ ...form, attributes: { ...form.attributes, [k]: v } });
+  const setAttr = (k: string, v: string) => {
+    setForm({ ...form, attributes: { ...form.attributes, [k]: v } });
+    clearError(k);
+  };
+  function clearError(k: string) {
+    if (!errors[k]) return;
+    setErrors((prev) => {
+      const next = { ...prev };
+      delete next[k];
+      return next;
+    });
+  }
+  const invalid = (k: string) => (errors[k] ? { "aria-invalid": true, "aria-describedby": `err-${k}` } : {});
+  const errorText = (k: string) => errors[k] && (
+    <span id={`err-${k}`} role="alert" className="mt-1 block text-xs font-medium text-danger">{errors[k]}</span>
+  );
+  const chooseCategory = (category: string, subcategory: string) => {
+    setForm({ ...EMPTY, category, subcategory });
+    setErrors({});
+    setAltUnit({});
+    setStep(2);
+    window.scrollTo(0, 0);
+  };
+  const backToCategories = () => { setStep(1); window.scrollTo(0, 0); };
 
-  if (!ready || !user) return null;
+  if (!ready || !user) return <PostFormSkeleton />;
   const mustVerify = !user.phone || /verify your phone/i.test(error);
   const steps = [t.stepShort1, t.stepShort2, t.stepShort3];
   const top = (title: string, back: React.ReactNode) => (
@@ -208,7 +318,7 @@ export function PostForm({ categories, districts }: { categories: Category[]; di
               <div className="grid gap-2 p-4 sm:grid-cols-2">
                 {c.subcategories.map((sc) => (
                   <button key={sc.slug} type="button"
-                          onClick={() => { setForm({ ...EMPTY, category: c.slug, subcategory: sc.slug }); setStep(2); }}
+                          onClick={() => chooseCategory(c.slug, sc.slug)}
                           className="group flex items-center justify-between rounded-lg border border-line bg-surface px-4 py-3 text-left text-sm font-medium transition hover:border-brand-2 hover:bg-brand-soft hover:text-link">
                     {pick(sc.label, lang)}
                     <ChevronRight className="text-faint transition group-hover:translate-x-0.5 group-hover:text-link" />
@@ -273,12 +383,61 @@ export function PostForm({ categories, districts }: { categories: Category[]; di
   }
 
   const lbl = "block text-sm font-medium";
+  const renderField = (f: Field) => {
+    const value = form.attributes[f.key] || "";
+    const suggestions = f.type === "text" ? suggestionsFor(f, form.attributes) : [];
+    const alt = !!altUnit[f.key];
+    return (
+      <div key={f.key} className="relative">
+        <label className={lbl} htmlFor={`fld-${f.key}`}>
+          {/* The unit picker says the unit, so drop "(perches)" from the label. */}
+          {f.alt_unit ? pick(f.label, lang).replace(/\s*\([^)]*\)$/, "") : pick(f.label, lang)}
+          {f.required && <span className="text-danger"> *</span>}
+        </label>
+        {f.type === "select" ? (
+          <select id={`fld-${f.key}`} className={input} value={value} {...invalid(f.key)}
+                  onChange={(e) => setAttr(f.key, e.target.value)}>
+            <option value="">{t.choose}</option>
+            {f.options?.map((o) => <option key={o.value} value={o.value}>{pick(o.label, lang)}</option>)}
+          </select>
+        ) : f.type === "date" ? (
+          <input id={`fld-${f.key}`} className={input} inputMode="numeric" placeholder={t.dateHint}
+                 autoComplete="off" value={value} {...invalid(f.key)}
+                 onChange={(e) => setAttr(f.key, formatDmyInput(e.target.value))} />
+        ) : f.type === "int" && f.alt_unit ? (
+          <div className="mt-1 flex gap-2">
+            <input id={`fld-${f.key}`} className="field min-w-0 flex-1" inputMode="decimal" value={value} {...invalid(f.key)}
+                   onChange={(e) => setAttr(f.key, e.target.value.replace(alt ? /[^\d.]/g : /\D/g, ""))} />
+            <select className="field w-auto" aria-label={t.unit} value={alt ? "alt" : "base"}
+                    onChange={(e) => { setAltUnit({ ...altUnit, [f.key]: e.target.value === "alt" }); setAttr(f.key, ""); }}>
+              <option value="base">{pick(f.alt_unit.base_label, lang)}</option>
+              <option value="alt">{pick(f.alt_unit.label, lang)}</option>
+            </select>
+          </div>
+        ) : (
+          <>
+            {PRICE_FIELDS.has(f.key) && <span aria-hidden className="pointer-events-none absolute translate-x-3 translate-y-[1.05rem] text-sm text-faint">Rs</span>}
+            <input id={`fld-${f.key}`} className={`${input}${PRICE_FIELDS.has(f.key) ? " pl-10" : ""}`} value={value} {...invalid(f.key)}
+                   inputMode={f.type === "int" ? "numeric" : undefined}
+                   list={suggestions.length ? `dl-${f.key}` : undefined} autoComplete="off"
+                   onChange={(e) => setAttr(f.key, f.type === "int" ? e.target.value.replace(/\D/g, "") : e.target.value)} />
+            {suggestions.length > 0 && (
+              <datalist id={`dl-${f.key}`}>{suggestions.map((s) => <option key={s} value={s} />)}</datalist>
+            )}
+          </>
+        )}
+        {errorText(f.key)}
+      </div>
+    );
+  };
+  const detailFields = fields.filter((f) => !PRICE_FIELDS.has(f.key));
+  const priceFields = fields.filter((f) => PRICE_FIELDS.has(f.key));
   const sub = cat?.subcategories.find((x) => x.slug === form.subcategory);
   const CatIcon = CAT_ICON[form.category] ?? Briefcase;
   return (
-    <form onSubmit={save} className="space-y-4">
+    <form onSubmit={save} noValidate className="space-y-4">
       {top(t.step2, ad ? <BackButton fallback="/my-ads" /> : (
-        <button type="button" onClick={() => setStep(1)}
+        <button type="button" onClick={backToCategories}
                 className="inline-flex items-center gap-1 rounded-full py-1 pl-1.5 pr-3 text-sm font-medium text-faint transition hover:bg-brand-soft hover:text-link">
           <ChevronLeft className="text-lg" />{t.back}
         </button>
@@ -286,39 +445,26 @@ export function PostForm({ categories, districts }: { categories: Category[]; di
       <div className="flex items-center gap-3 rounded-xl border border-brand-2/20 bg-brand-soft px-4 py-3 text-sm">
         <CatIcon className={`shrink-0 text-lg ${catStyle(form.category).text}`} />
         <span className="min-w-0 flex-1 truncate font-medium">{pick(cat?.label, lang)} › {pick(sub?.label, lang)}</span>
-        {!ad && <button type="button" onClick={() => setStep(1)} className="shrink-0 font-semibold text-link hover:underline">{t.edit}</button>}
+        {!ad && <button type="button" onClick={backToCategories} className="shrink-0 font-semibold text-link hover:underline">{t.edit}</button>}
       </div>
 
       <SectionCard title={t.secAbout} description={t.secAboutHelp}>
         <label className={lbl}>{t.title} <span className="text-danger">*</span>
-          <input className={input} required minLength={5} maxLength={TITLE_MAX} value={form.title} placeholder={t.titleHint}
-                 onChange={(e) => setForm({ ...form, title: e.target.value })} />
+          <input className={input} required maxLength={TITLE_MAX} value={form.title} {...invalid("title")}
+                 placeholder={pick(sub?.title_hint, lang) || pick(cat?.title_hint, lang) || t.titleHint}
+                 onChange={(e) => { setForm({ ...form, title: e.target.value }); clearError("title"); }} />
+          {errorText("title")}
           <span className="mt-1 block text-right text-xs font-normal text-faint">{t.charsLeft.replace("{n}", String(TITLE_MAX - form.title.length))}</span>
         </label>
-        {fields.length > 0 && (
+        {detailFields.length > 0 && (
           <div className="grid gap-4 sm:grid-cols-2">
-            {fields.map((f) => (
-              <label key={f.key} className={lbl}>
-                {pick(f.label, lang)}{f.required && <span className="text-danger"> *</span>}
-                {f.type === "select" ? (
-                  <select className={input} required={f.required} value={form.attributes[f.key] || ""}
-                          onChange={(e) => setAttr(f.key, e.target.value)}>
-                    <option value="">{t.choose}</option>
-                    {f.options?.map((o) => <option key={o.value} value={o.value}>{pick(o.label, lang)}</option>)}
-                  </select>
-                ) : (
-                  <input className={input} required={f.required}
-                         type={f.type === "date" ? "date" : "text"} inputMode={f.type === "int" ? "numeric" : undefined}
-                         value={form.attributes[f.key] || ""}
-                         onChange={(e) => setAttr(f.key, f.type === "int" ? e.target.value.replace(/\D/g, "") : e.target.value)} />
-                )}
-              </label>
-            ))}
+            {detailFields.map(renderField)}
           </div>
         )}
         <label className={lbl}>{t.description} <span className="text-danger">*</span>
-          <textarea className={input} required minLength={20} maxLength={DESC_MAX} rows={7} value={form.description}
-                    onChange={(e) => setForm({ ...form, description: e.target.value })} />
+          <textarea className={input} required maxLength={DESC_MAX} rows={7} value={form.description} {...invalid("description")}
+                    onChange={(e) => { setForm({ ...form, description: e.target.value }); clearError("description"); }} />
+          {errorText("description")}
           <span className="mt-1 block text-right text-xs font-normal text-faint">{t.charsLeft.replace("{n}", String(DESC_MAX - form.description.length))}</span>
         </label>
       </SectionCard>
@@ -332,16 +478,19 @@ export function PostForm({ categories, districts }: { categories: Category[]; di
                      onChange={(e) => setForm({ ...form, price: e.target.value.replace(/\D/g, "") })} />
             </span>
           </label>
-          <label className="flex cursor-pointer items-center gap-2.5 self-end rounded-lg border border-line px-3 py-2.5 text-sm transition hover:border-brand-2/50">
+          {priceFields.map(renderField)}
+          <label className={`flex cursor-pointer items-center gap-2.5 rounded-lg border ${priceFields.length ? "sm:col-span-2 sm:justify-self-start" : "self-end"} border-line px-3 py-2.5 text-sm transition hover:border-brand-2/50`}>
             <input type="checkbox" className="h-4 w-4 accent-[var(--brand)]" checked={form.price_negotiable}
                    onChange={(e) => setForm({ ...form, price_negotiable: e.target.checked })} />
             {t.negotiable}
           </label>
           <label className={lbl}>{t.district} <span className="text-danger">*</span>
-            <select className={input} required value={form.district} onChange={(e) => setForm({ ...form, district: e.target.value, city: "" })}>
+            <select className={input} required value={form.district} {...invalid("district")}
+                    onChange={(e) => { setForm({ ...form, district: e.target.value, city: "" }); clearError("district"); }}>
               <option value="">{t.choose}</option>
               {districts.map((d) => <option key={d.slug} value={d.slug}>{pick(d.label, lang)}</option>)}
             </select>
+            {errorText("district")}
           </label>
           <label className={lbl}>{t.city}
             <span className="mt-1 block">
@@ -356,14 +505,15 @@ export function PostForm({ categories, districts }: { categories: Category[]; di
         <label className={lbl}>{t.contactPhone}
           <span className="mt-1 block">
             <PhoneInput id="contact-phone" value={form.contact_phone} showError={showErrors}
-                        onChange={(contact_phone) => setForm({ ...form, contact_phone })} />
+                        onChange={(contact_phone) => { setForm({ ...form, contact_phone }); clearError("contact_phone"); }} />
           </span>
         </label>
       </SectionCard>
 
       {verifyBanner}
+      {Object.keys(errors).length > 0 && <p role="alert" className="rounded-lg bg-danger/10 p-3 text-sm text-danger">{t.errForm}</p>}
       {error && <p role="alert" className="rounded-lg bg-danger/10 p-3 text-sm text-danger">{error}</p>}
-      <button disabled={busy} onClick={() => setShowErrors(true)} className="btn-primary w-full py-3 text-base">
+      <button disabled={busy} className="btn-primary w-full py-3 text-base">
         {busy ? t.posting : <>{t.continueToPhotos}<ChevronRight /></>}
       </button>
     </form>

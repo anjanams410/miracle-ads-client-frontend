@@ -7,7 +7,7 @@ import { Briefcase, Car, Check, Eye, HomeIcon, List, Pencil, Plus, Receipt, Refr
 import { EmptyState, PageHeader } from "@/components/page-ui";
 import { api, type ListingCard } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { adUrl, formatPrice } from "@/lib/format";
+import { adUrl, formatPriceRange } from "@/lib/format";
 import type { Dict } from "@/lib/i18n";
 import { catStyle } from "@/lib/category-style";
 
@@ -96,7 +96,7 @@ export default function MyAds() {
                         {t[ad.status as keyof Dict] || ad.status}
                       </span>
                     </div>
-                    <p className="text-sm font-bold text-price">{formatPrice(ad.price)}</p>
+                    <p className="text-sm font-bold text-price">{formatPriceRange(ad.price, ad.attributes)}</p>
                     {ad.status === "rejected" && ad.reject_reason && (
                       <p className="rounded-md bg-danger/10 px-2 py-1 text-xs text-danger">{t.rejectedBecause} {ad.reject_reason}</p>
                     )}
