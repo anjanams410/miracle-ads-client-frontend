@@ -50,6 +50,7 @@ export const Shield = (p: P) => (
 export const Flag = (p: P) => <Svg {...p}><path d="M4 22V4s1-1 4-1 5 2 8 2 4-1 4-1v11s-1 1-4 1-5-2-8-2-4 1-4 1" /></Svg>;
 export const Plus = (p: P) => <Svg {...p}><path d="M12 5v14M5 12h14" /></Svg>;
 export const User = (p: P) => <Svg {...p}><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></Svg>;
+export const Play = (p: P) => <Svg {...p}><path d="M7 4.5v15l12-7.5Z" fill="currentColor" /></Svg>;
 export const Camera = (p: P) => (
   <Svg {...p}><path d="M3 8a2 2 0 0 1 2-2h2l2-3h6l2 3h2a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" /><circle cx="12" cy="13" r="4" /></Svg>
 );

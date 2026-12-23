@@ -9,6 +9,7 @@ import { dmyToIso, formatDmyInput, isValidPhone, isoToDmy, normalizePhone } from
 import { Briefcase, Camera, Car, Check, ChevronLeft, ChevronRight, HomeIcon, MapPin, Phone, Plus, Star, XIcon } from "./icons";
 import { SuccessTick } from "./illustrations";
 import { SectionCard } from "./page-ui";
+import { VideoUpload } from "./video-upload";
 import { useLang } from "./providers";
 import { BackButton, CitySelect, PhoneInput } from "./ui";
 import { catStyle } from "@/lib/category-style";
@@ -107,6 +108,7 @@ export function PostForm({ categories, districts }: { categories: Category[]; di
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [videoBusy, setVideoBusy] = useState(false);
   const [office, setOffice] = useState<{ open_now: boolean; en: string; si: string } | null>(null);
   const [showErrors, setShowErrors] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
@@ -373,9 +375,10 @@ export function PostForm({ categories, districts }: { categories: Category[]; di
             )}
           </ul>
         </SectionCard>
+        <VideoUpload adId={ad.id} initial={ad.video} token={token} onBusy={setVideoBusy} />
         {verifyBanner}
         {error && <p role="alert" className="rounded-lg bg-danger/10 p-3 text-sm text-danger">{error}</p>}
-        <button type="button" onClick={() => router.replace("/my-ads")} className="btn-primary w-full py-3 text-base">
+        <button type="button" disabled={busy || videoBusy} onClick={() => router.replace("/my-ads")} className="btn-primary w-full py-3 text-base">
           <Check />{t.done}
         </button>
       </div>

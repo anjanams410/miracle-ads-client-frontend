@@ -48,12 +48,19 @@ export type ListingCard = {
   created_at: string;
   thumb_url: string | null;
 };
+export type AdVideo = {
+  status: "uploading" | "queued" | "processing" | "ready" | "failed";
+  error: string | null; duration: number | null; width: number | null; height: number | null;
+  /** Set once ready: streaming playlist (quality follows the connection), plain 360p file, cover picture. */
+  hls_url: string | null; mp4_url: string | null; poster_url: string | null;
+};
 export type Listing = Omit<ListingCard, "thumb_url"> & {
   description: string;
   contact_phone: string;
   views: number;
   expires_at: string | null;
   images: { id: number; url: string; thumb_url: string }[];
+  video: AdVideo | null;
   seller: { id: number; name: string; member_since: string };
 };
 export type Page = { items: ListingCard[]; total: number; page: number; page_size: number };
@@ -98,7 +105,7 @@ function errorMessage(body: unknown, status: number): string {
 export async function api<T>(path: string, init: RequestInit & { token?: string | null } = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.token) headers.set("Authorization", `Bearer ${init.token}`);
-  if (init.body && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
+  if (typeof init.body === "string") headers.set("Content-Type", "application/json");
   const res = await fetch(apiBase() + path, { ...init, headers });
   if (res.status === 204) return undefined as T;
   const body = await res.json().catch(() => null);

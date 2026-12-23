@@ -5,6 +5,7 @@ import { cache } from "react";
 import { ContactBox, Gallery, ReportButton } from "@/components/ad-widgets";
 import { ChevronRight, Clock, Eye, MapPin, Shield, User } from "@/components/icons";
 import { ListingCard } from "@/components/listing-card";
+import { AdVideoPlayer } from "@/components/ad-video";
 import { BannerSlot } from "@/components/banner-slot";
 import { SaveButton } from "@/components/save-button";
 import { ShareButton } from "@/components/share-buttons";
@@ -132,6 +133,7 @@ export default async function AdPage({ params }: { params: Params }) {
       <div className="grid gap-5 md:grid-cols-[1fr_320px]">
         <div className="space-y-5">
           <Gallery images={ad.images} title={ad.title} />
+          {ad.video?.status === "ready" && <AdVideoPlayer video={ad.video} title={ad.title} />}
           <p className="text-3xl font-bold text-price">
             {formatPriceRange(ad.price, ad.attributes)}
             {ad.price_negotiable && <span className="ml-2 text-sm font-normal text-faint">{t.negotiable}</span>}
